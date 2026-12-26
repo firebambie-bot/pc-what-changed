@@ -62,7 +62,8 @@ public sealed record Report
         {
             From = history.From,
             Changes = Sort(older.Concat(comparison.Changes)),
-            Hidden = [.. history.Hidden.Where(h => Dating.OwnDate(h.Change) is not { } when || when.From < comparison.From), .. comparison.Hidden],
+            Hidden = history.Hidden.Where(h => Dating.OwnDate(h.Change) is not { } when || when.From < comparison.From).Concat(comparison.Hidden)
+                .DistinctBy(h => (h.Change.Source, h.Change.Kind, h.Change.Name)).ToList(),
             Missing = [new Note("missing.beforeFirst", comparison.From), .. history.Missing],
             Signs = history.Signs,
         };

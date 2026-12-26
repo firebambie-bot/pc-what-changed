@@ -170,9 +170,9 @@ public class ReportTests
     [Fact]
     public void A_new_service_is_not_listed_a_second_time_as_modified()
     {
-        var now = Make.Snapshot(Make.Day2, Make.Source(Sources.Services, Make.Item("Svc", "Svc", ("start", "auto"))));
+        var now = Make.Snapshot(Make.Day2, Make.Source(Sources.Services, Make.Item("SvcKey", "Svc", ("start", "auto"))));
         var r = Rebuild(now, Event("Service Control Manager", 7045, 1, ("ServiceName", "Svc"), ("ImagePath", @"C:\x\svc.exe")),
-            Event("Service Control Manager", 7040, 1, ("param1", "Svc"), ("param2", "Démarrage automatique"), ("param3", "Démarrage à la demande"), ("param4", "Svc")));
+            Event("Service Control Manager", 7040, 1, ("param1", "Svc"), ("param2", "Démarrage automatique"), ("param3", "Démarrage à la demande"), ("param4", "SvcKey")));
         Assert.Equal("serviceAdded", Assert.Single(r.Changes).Reason);
     }
 

@@ -34,10 +34,6 @@ public class NoiseRulesTests
     }
 
     [Fact]
-    public void A_line_trimmed_from_the_update_history_is_hidden() =>
-        Hidden("historyOnly", Make.Compare(Sources.Updates, [Make.Item("history:KB5000001", "x", ("kb", "KB5000001"))], []));
-
-    [Fact]
     public void A_replaced_update_is_hidden_when_the_build_goes_up() => Hidden("superseded",
         Make.Compare(Sources.Updates, [Make.Item("cbs:KB5000001", "KB5000001", ("kb", "KB5000001"))], [], newBuild: "26100.2000"));
 
@@ -156,5 +152,13 @@ public class NoiseRulesTests
         Assert.Empty(same.Changes);
         Assert.Empty(same.Hidden);
         Shown(Make.Compare(Sources.Drivers, [Driver("6.2.26100.9818")], [Driver("10.0.26100.9999")]));
+    }
+
+    [Fact]
+    public void A_line_that_leaves_the_history_of_windows_is_not_a_change()
+    {
+        var r = Make.Compare(Sources.Updates, [Make.Item("history:x", "Old update (KB5000001)", ("kb", "KB5000001"))], []);
+        Assert.Empty(r.Changes);
+        Assert.Empty(r.Hidden);
     }
 }

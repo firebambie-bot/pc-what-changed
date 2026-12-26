@@ -144,7 +144,7 @@ internal static class ReportTexts
         ["report.times"] = ("{0} fois", "{0} time(s)"),
         ["report.between"] = ("du {0} au {1}", "from {0} to {1}"),
         ["report.seriousSigns"] = ("Windows a noté des pannes sérieuses", "Windows recorded serious failures"),
-        ["report.seriousSignsHelp"] = ("Regardez surtout les changements survenus peu avant la première.", "Look first at the changes made shortly before the first one."),
+        ["report.seriousSignsHelp"] = ("Pour voir en premier ce qui a changé juste avant, refaites la recherche en indiquant la date de la première panne.", "To see first what changed just before, search again with the date of the first failure."),
         ["report.lastOn"] = ("le {0}", "on {0}"),
         ["report.hidden"] = ("Changements de routine masqués", "Routine changes hidden"),
         ["report.why"] = ("Pourquoi ici ?", "Why here?"),

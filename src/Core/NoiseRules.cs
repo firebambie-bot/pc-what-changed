@@ -89,8 +89,6 @@ public static class NoiseRules
         if (kb is not null && RoutineUpdates.Contains(kb)) return "routineUpdate";
         if (item.Key.StartsWith("history:", StringComparison.Ordinal))
         {
-            // Windows trims its history: a line that disappears is not an uninstallation.
-            if (c.Kind != ChangeKind.Added) return "historyOnly";
             if (kb is not null && context.KnownUpdates.Contains(kb)) return "duplicate";
             if (DateTimeOffset.TryParse(item.Get("date"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date) && date < context.From)
                 return "historyOnly";

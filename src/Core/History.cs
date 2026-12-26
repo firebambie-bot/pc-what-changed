@@ -133,10 +133,10 @@ public static partial class History
         foreach (var group in fromServiceManager.Where(e => e.Id == 7040).GroupBy(e => e["param4"].Length > 0 ? e["param4"] : e["param1"], StringComparer.OrdinalIgnoreCase))
         {
             // Windows writes the modes in its own language. The end state is taken from the PC itself.
-            // A new service is listed once, with the way it starts now.
-            if (added.Contains(group.Key)) continue;
             var (first, last) = (group.First(), group.Last());
             if (first["param2"] == last["param3"] || !services.TryGetValue(group.Key, out var service)) continue;
+            // A new service is listed once. The event of its creation gives its display name.
+            if (added.Contains(service.Key) || added.Contains(service.Name)) continue;
             var before = Made(service.Key, service.Name, ("start", first["param2"]));
             found.Add((new Change
             {

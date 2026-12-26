@@ -141,6 +141,9 @@ public static partial class Comparer
             else removed.Add(item);
         }
 
+        // Windows trims its history: a line that disappears is not a change.
+        if (source == Sources.Updates) removed.RemoveAll(i => i.Key.StartsWith("history:", StringComparison.Ordinal));
+
         // An upgrade often registers the new version under a new key. Show it as one change.
         if (source is Sources.Programs or Sources.Drivers)
         {

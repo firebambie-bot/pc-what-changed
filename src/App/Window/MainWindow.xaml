@@ -80,9 +80,9 @@
             <TextBlock Style="{StaticResource Soft}" Text="{Binding T[gui.snapshot.help]}" Margin="0,6,0,12"/>
             <WrapPanel IsEnabled="{Binding CanCompare}">
               <TextBlock x:Name="FromLabel" Style="{StaticResource Text}" VerticalAlignment="Center" Text="{Binding T[gui.from]}" Margin="0,0,8,0"/>
-              <ComboBox AutomationProperties.AutomationId="First" AutomationProperties.LabeledBy="{Binding ElementName=FromLabel}" MinWidth="200" ItemsSource="{Binding Snapshots}" SelectedItem="{Binding First}" Margin="0,0,16,0"/>
+              <ComboBox AutomationProperties.AutomationId="First" AutomationProperties.LabeledBy="{Binding ElementName=FromLabel}" MinWidth="200" ItemsSource="{Binding Snapshots}" DisplayMemberPath="Text" SelectedItem="{Binding First}" Margin="0,0,16,0"/>
               <TextBlock x:Name="ToLabel" Style="{StaticResource Text}" VerticalAlignment="Center" Text="{Binding T[gui.to]}" Margin="0,0,8,0"/>
-              <ComboBox AutomationProperties.AutomationId="Second" AutomationProperties.LabeledBy="{Binding ElementName=ToLabel}" MinWidth="200" ItemsSource="{Binding Snapshots}" SelectedItem="{Binding Second}" Margin="0,0,16,0"/>
+              <ComboBox AutomationProperties.AutomationId="Second" AutomationProperties.LabeledBy="{Binding ElementName=ToLabel}" MinWidth="200" ItemsSource="{Binding Snapshots}" DisplayMemberPath="Text" SelectedItem="{Binding Second}" Margin="0,0,16,0"/>
               <Button AutomationProperties.AutomationId="Compare" Content="{Binding T[gui.compare]}" Command="{Binding Compare}"/>
             </WrapPanel>
           </StackPanel>

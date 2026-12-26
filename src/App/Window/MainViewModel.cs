@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
@@ -27,9 +28,19 @@ internal sealed class Command(Func<Task> run) : ICommand
     public async void Execute(object? parameter) => await run();
 }
 
-/// <summary>A snapshot in the lists. Its text follows the language.</summary>
-internal sealed record SnapshotChoice(string Id, string Text)
+/// <summary>A snapshot in the lists. The object stays the same when the language changes, so the choice is kept.</summary>
+internal sealed class SnapshotChoice(string id) : INotifyPropertyChanged
 {
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public string Id { get; } = id;
+    public string Text { get; private set; } = "";
+
+    public void Translate(Texts t)
+    {
+        Text = SnapshotStore.TimeOf(Id).ToLocalTime().ToString("G", t.Culture);
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Text)));
+    }
+
     public override string ToString() => Text;
 }
 
@@ -73,10 +84,9 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     public bool DateUnknown { get; set { field = value; Changed(nameof(DateKnown)); } }
     public bool DateKnown => !DateUnknown;
 
-    public IReadOnlyList<SnapshotChoice> Snapshots { get; private set; } = [];
-    // The lists clear their choice when their content is replaced: that is not a choice of the user.
-    public SnapshotChoice? First { get; set { if (value is not null) field = value; } }
-    public SnapshotChoice? Second { get; set { if (value is not null) field = value; } }
+    public ObservableCollection<SnapshotChoice> Snapshots { get; } = [];
+    public SnapshotChoice? First { get; set; }
+    public SnapshotChoice? Second { get; set; }
     public bool CanCompare => Snapshots.Count >= 2;
     public string SnapshotSummary => Snapshots.Count == 0 ? T["gui.noSnapshot"] : T.Format("gui.snapshots", Snapshots.Count, Snapshots[0].Text);
 
@@ -96,23 +106,25 @@ internal sealed class MainViewModel : INotifyPropertyChanged
 
     private void Changed(string? property = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
 
-    private void AllChanged()
-    {
-        Changed();
-        // Once more, now that the lists hold their new content.
-        Changed(nameof(First));
-        Changed(nameof(Second));
-    }
-
     private void RefreshSnapshots()
     {
-        var (first, second, latest) = (First?.Id, Second?.Id, Snapshots.FirstOrDefault()?.Id);
-        try { Snapshots = _store.ListIds().Select(id => new SnapshotChoice(id, SnapshotStore.TimeOf(id).ToLocalTime().ToString("G", T.Culture))).ToList(); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _message = () => T.Format("error.save", e.Message); }
-        // A new snapshot brings the lists back to the two latest ones.
-        var keep = latest is not null && latest == Snapshots.FirstOrDefault()?.Id;
-        First = (keep ? Snapshots.FirstOrDefault(s => s.Id == first) : null) ?? Snapshots.ElementAtOrDefault(1);
-        Second = (keep ? Snapshots.FirstOrDefault(s => s.Id == second) : null) ?? Snapshots.ElementAtOrDefault(0);
+        IReadOnlyList<string> ids;
+        try { ids = _store.ListIds(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _message = () => T.Format("error.save", e.Message);
+            return;
+        }
+        var latest = Snapshots.FirstOrDefault()?.Id;
+        foreach (var gone in Snapshots.Where(s => !ids.Contains(s.Id)).ToList()) Snapshots.Remove(gone);
+        for (var i = 0; i < ids.Count; i++)
+            if (i >= Snapshots.Count || Snapshots[i].Id != ids[i]) Snapshots.Insert(i, new SnapshotChoice(ids[i]));
+        foreach (var snapshot in Snapshots) snapshot.Translate(T);
+
+        // A new snapshot brings the choice back to the two latest ones.
+        if (Snapshots.FirstOrDefault()?.Id == latest && First is not null && Second is not null) return;
+        First = Snapshots.ElementAtOrDefault(1);
+        Second = Snapshots.ElementAtOrDefault(0);
     }
 
     /// <summary>Runs long work away from the window, and turns any failure into a message.</summary>
@@ -122,7 +134,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         _exported = null;
         _message = () => T[message];
         _commands.ForEach(c => c.Enabled = false);
-        AllChanged();
+        Changed();
         try
         {
             var workflow = new Workflow(_store, _keep, T);
@@ -137,7 +149,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
             Busy = false;
             _commands.ForEach(c => c.Enabled = true);
             RefreshSnapshots();
-            AllChanged();
+            Changed();
         }
     }
 
@@ -213,7 +225,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         {
             _message = () => T.Format("gui.failed", e.Message);
         }
-        AllChanged();
+        Changed();
         return Task.CompletedTask;
     }
 
@@ -237,7 +249,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         _settings.SaveLanguage(T.Language);
         RefreshSnapshots();
         if (_report is not null) Result = new ResultView(_report, T);
-        AllChanged();
+        Changed();
         return Task.CompletedTask;
     }
 }

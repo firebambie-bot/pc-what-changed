@@ -112,6 +112,10 @@ try {
     Check ((Selected 'First') -and (Selected 'Second') -and (Selected 'First') -ne (Selected 'Second')) "the two lists keep their choice ($(Selected 'First') / $(Selected 'Second'))"
     Check ((Get-Texts) -match 'Why here' -and (Get-Texts) -notmatch 'Pourquoi ici') 'the results follow the language'
     Save-Shot '3-result-en'
+    (Find 'More').GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
+    Push 'Search'; Wait-Idle
+    Start-Sleep -Seconds 1
+    Save-Shot '3b-search-en'
 
     (Find 'HideNames').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
     $file = Join-Path $shots 'window-export.html'

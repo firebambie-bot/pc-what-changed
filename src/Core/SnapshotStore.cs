@@ -99,13 +99,18 @@ public sealed partial class SnapshotStore(string directory)
     }
 
     /// <summary>
-    /// The newest snapshot taken at or before <paramref name="when"/>. When there is none, the oldest one,
-    /// with <c>Exact</c> false: changes made before it cannot be seen.
+    /// The snapshot to start from when a problem began at <paramref name="problem"/>: the newest one that is
+    /// some days older, because the cause may come before the effect. Failing that, the closest one before the
+    /// problem, and as a last resort the oldest one.
     /// </summary>
-    public (string? Id, bool Exact) FindBefore(DateTimeOffset when)
+    public (string? Id, Baseline Quality) FindBaseline(ProblemStart problem)
     {
         var ids = ListIds();
-        var found = ids.FirstOrDefault(id => TimeOf(id) <= when);
-        return found is not null ? (found, true) : (ids.LastOrDefault(), false);
+        if (ids.FirstOrDefault(id => TimeOf(id) <= problem.From - ProblemStart.Margin) is { } early) return (early, Baseline.Good);
+        // The oldest one before the problem leaves the widest margin.
+        if (ids.LastOrDefault(id => TimeOf(id) <= problem.From) is { } close) return (close, Baseline.ShortMargin);
+        return (ids.LastOrDefault(), Baseline.TooRecent);
     }
 }
+
+public enum Baseline { Good, ShortMargin, TooRecent }

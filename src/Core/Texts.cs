@@ -20,6 +20,43 @@ public sealed class Texts(string language)
 
     public string Size(long bytes) => string.Format(Culture, "{0:N1} {1}", bytes / (double)(1L << 30), Language == "fr" ? "Go" : "GB");
 
+    /// <summary>When a change happened, as precisely as it is known.</summary>
+    public string Moment(When when)
+    {
+        if (when.From == when.To) return Format("when.at", Date(when.From));
+        var (from, to) = (when.From.ToLocalTime(), when.To.ToLocalTime());
+        if (from.TimeOfDay == TimeSpan.Zero && to.DateTime == from.DateTime.AddDays(1)) return Format("when.day", from.ToString("d", Culture));
+        return Format("when.between", Date(from), Date(to));
+    }
+
+    /// <summary>Why a change has its level, in one sentence.</summary>
+    public string Reason(RankedChange r) =>
+        this["reason." + r.Reason] + (r.Timing == Timing.JustBefore ? this["reason.andJustBefore"] : "") + ".";
+
+    public string Note(Note note) => Format(note.Key, note.Args.Select(a => a is DateTimeOffset date ? Date(date) : a).ToArray());
+
+    public string LevelKey(Level level) => "level." + char.ToLowerInvariant(level.ToString()[0]) + level.ToString()[1..];
+    public string LevelName(Level level) => this[LevelKey(level)];
+
+    /// <summary>What happened, in plain words. Windows' history cannot always tell an installation from an update.</summary>
+    public string Event(Change c, bool fromHistory) =>
+        fromHistory && c is { Kind: ChangeKind.Added, Source: Sources.Programs or Sources.Drivers }
+            ? this[$"event.{c.Source}.dated"]
+            : this[$"event.{c.Source}.{c.Kind.ToString().ToLowerInvariant()}"];
+
+    public string Unknown(NotComparable u) =>
+        $"{this["source." + u.Source]}{(u.Name is null ? "" : $" / {u.Name}")} : {this["unknown." + u.Reason]}.";
+
+    private static readonly string[] DetailFields = ["version", "publisher", "company", "type", "start", "command", "action", "triggers", "path", "adapter"];
+
+    /// <summary>The useful properties of something added or removed.</summary>
+    public IEnumerable<(string Name, string Value)> Details(Change c)
+    {
+        var item = c.After ?? c.Before!;
+        foreach (var field in DetailFields)
+            if (item.Get(field) is { } value) yield return (this["field." + field], Value(field, value));
+    }
+
     /// <summary>A stored value as a person would read it.</summary>
     public string Value(string field, string? value)
     {
@@ -30,7 +67,11 @@ public sealed class Texts(string language)
         return text.StartsWith("value.", StringComparison.Ordinal) ? value : text;
     }
 
-    public static readonly IReadOnlyDictionary<string, (string Fr, string En)> All = new Dictionary<string, (string, string)>
+    public static IReadOnlyDictionary<string, (string Fr, string En)> All { get; }
+
+    static Texts() => All = Common.Concat(ReportTexts.All).ToDictionary();
+
+    private static readonly Dictionary<string, (string Fr, string En)> Common = new()
     {
         ["none"] = ("(rien)", "(none)"),
         ["source.programs"] = ("Programmes", "Programs"),
@@ -79,6 +120,7 @@ public sealed class Texts(string language)
         ["field.server"] = ("adresse", "address"),
         ["field.script"] = ("script automatique", "automatic script"),
         ["field.count"] = ("nombre", "count"),
+        ["field.type"] = ("type", "type"),
         ["field.kind"] = ("type", "type"),
 
         ["value.auto"] = ("automatique", "automatic"),
@@ -136,8 +178,7 @@ public sealed class Texts(string language)
         ["compare.hiddenTitle"] = ("Masqués", "Hidden"),
         ["compare.unknown"] = ("Impossible à comparer", "Could not be compared"),
         ["compare.machines"] = ("Attention : ces relevés viennent de deux PC différents.", "Warning: these snapshots come from two different PCs."),
-        ["compare.needTwo"] = ("Il faut deux relevés pour comparer. Il y en a {0}.", "Two snapshots are needed to compare. There are {0}."),
-        ["compare.tooRecent"] = ("Aucun relevé avant le {0}. Le plus ancien date du {1} : ce qui a changé avant lui n'apparaît pas.", "No snapshot before {0}. The oldest is from {1}: anything that changed before it is not shown."),
+        ["compare.needTwo"] = ("Il faut deux relevés pour comparer. Il y en a {0}. La commande « history » montre ce que Windows a gardé en mémoire.", "Two snapshots are needed to compare. There are {0}. The \"history\" command shows what Windows remembers."),
         ["compare.same"] = ("Un seul relevé existe depuis cette date : prenez-en un nouveau, puis comparez.", "There is no newer snapshot to compare with: take a new one, then compare."),
         ["error.unknownSnapshot"] = ("Relevé introuvable : {0}. La commande « list » affiche ceux qui existent.", "Snapshot not found: {0}. The \"list\" command shows the existing ones."),
         ["error.unreadable"] = ("Relevé illisible : {0} ({1})", "Unreadable snapshot: {0} ({1})"),
@@ -154,11 +195,17 @@ public sealed class Texts(string language)
               list                        afficher les relevés
               compare                     comparer les deux derniers relevés
               compare 3 1                 comparer deux relevés, par numéro ou identifiant
-              compare --since 2026-01-31  comparer avec l'état du PC avant cette date
+              history                     sans relevé antérieur : ce que Windows a gardé en mémoire
+              report                      prendre un relevé, puis créer un rapport HTML
+              report 3 1                  rapport HTML entre deux relevés existants
+              report --history            rapport HTML à partir de l'historique de Windows
 
             Options
+              --since 2026-01-31          depuis quand le problème existe (compare, history, report)
+              --anonymous                 masquer le nom du PC, l'utilisateur et les adresses IP
+              --out FICHIER               nom du rapport HTML
               --show-hidden               afficher aussi les changements de routine
-              --json                      résultat de compare au format JSON
+              --json                      résultat de compare ou history au format JSON
               --lang fr|en                langue
               --data-dir DOSSIER          autre dossier pour les relevés
               --keep N                    nombre de relevés gardés (90 par défaut, 2 au minimum)
@@ -171,11 +218,17 @@ public sealed class Texts(string language)
               list                        show the snapshots
               compare                     compare the two latest snapshots
               compare 3 1                 compare two snapshots, by number or identifier
-              compare --since 2026-01-31  compare with the state of the PC before that date
+              history                     without an earlier snapshot: what Windows remembers
+              report                      take a snapshot, then create an HTML report
+              report 3 1                  HTML report between two existing snapshots
+              report --history            HTML report from Windows' own history
 
             Options
+              --since 2026-01-31          when the problem started (compare, history, report)
+              --anonymous                 hide the PC name, the user and the IP addresses
+              --out FILE                  name of the HTML report
               --show-hidden               also show routine changes
-              --json                      print the result of compare as JSON
+              --json                      print the result of compare or history as JSON
               --lang fr|en                language
               --data-dir FOLDER           another folder for the snapshots
               --keep N                    number of snapshots kept (90 by default, at least 2)

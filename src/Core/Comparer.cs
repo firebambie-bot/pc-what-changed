@@ -203,6 +203,8 @@ public static partial class Comparer
         return index;
     }
 
-    private static string SimpleName(Item item) =>
-        Blanks().Replace(WithoutVersions(item.Name), " ").Trim().ToLowerInvariant() + "|" + item.Get("kind");
+    private static string SimpleName(Item item) => SimpleName(item.Name) + "|" + item.Get("kind");
+
+    /// <summary>A name that stays the same from one version to the next.</summary>
+    public static string SimpleName(string name) => Blanks().Replace(WithoutVersions(name), " ").Trim().ToLowerInvariant();
 }

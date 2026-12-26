@@ -66,10 +66,12 @@ public sealed class SnapshotStoreTests : IDisposable
     }
 
     [Fact]
-    public void Since_picks_the_last_snapshot_before_the_problem()
+    public void The_baseline_leaves_some_days_before_the_problem()
     {
-        for (var day = 0; day < 3; day++) _store.Save(Make.Snapshot(Make.Day1.AddDays(day)));
-        Assert.Equal(("20260111T090000Z", true), _store.FindBefore(Make.Day1.AddDays(1.5)));
-        Assert.Equal(("20260110T090000Z", false), _store.FindBefore(Make.Day1.AddDays(-9)));
+        for (var day = 0; day < 10; day++) _store.Save(Make.Snapshot(Make.Day1.AddDays(day)));
+        static ProblemStart Problem(double day) => new(Make.Day1.AddDays(day), Make.Day1.AddDays(day));
+        Assert.Equal(("20260115T090000Z", Baseline.Good), _store.FindBaseline(Problem(8.5)));
+        Assert.Equal(("20260110T090000Z", Baseline.ShortMargin), _store.FindBaseline(Problem(1.5)));
+        Assert.Equal(("20260110T090000Z", Baseline.TooRecent), _store.FindBaseline(Problem(-9)));
     }
 }

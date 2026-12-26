@@ -50,12 +50,38 @@ schtasks /create /tn TrialTask /tr notepad.exe /sc daily /st 03:00 /f | Out-Null
 Tool snapshot; Tool compare --show-hidden
 & $Exe compare --data-dir $data --lang fr
 $r = Compared
-Check ($r.changes | Where-Object { $_.source -eq 'programs' -and $_.kind -eq 'added' -and $_.name -like 'PuTTY*' }) 'the installed program appears'
-Check ($r.changes | Where-Object { $_.source -eq 'startup' -and $_.kind -eq 'added' -and $_.name -eq 'TrialStartupApp' }) 'the startup app appears'
-Check ($r.changes | Where-Object { $_.source -eq 'services' -and $_.kind -eq 'modified' -and $_.after.key -eq $service }) 'the changed service appears'
-Check ($r.changes | Where-Object { $_.source -eq 'tasks' -and $_.kind -eq 'added' -and $_.name -eq 'TrialTask' }) 'the scheduled task appears'
+Check ($r.changes.change | Where-Object { $_.source -eq 'programs' -and $_.kind -eq 'added' -and $_.name -like 'PuTTY*' }) 'the installed program appears'
+Check ($r.changes.change | Where-Object { $_.source -eq 'startup' -and $_.kind -eq 'added' -and $_.name -eq 'TrialStartupApp' }) 'the startup app appears'
+Check ($r.changes.change | Where-Object { $_.source -eq 'services' -and $_.kind -eq 'modified' -and $_.after.key -eq $service }) 'the changed service appears'
+Check ($r.changes.change | Where-Object { $_.source -eq 'tasks' -and $_.kind -eq 'added' -and $_.name -eq 'TrialTask' }) 'the scheduled task appears'
 Check ($r.changes.Count -eq 4) "nothing else appears ($($r.changes.Count) changes)"
 Check (-not ((Read-Snapshot $data | ConvertTo-Json -Depth 20) -match 'hunter2')) 'the password is not stored'
+
+'--- Ranking and HTML reports'
+$reports = Join-Path (Get-Location) 'reports'
+New-Item $reports -ItemType Directory -Force | Out-Null
+$today = Get-Date -Format 'yyyy-MM-dd'
+$disabled = $r.changes | Where-Object { $_.change.after.key -eq $service }
+Check ($disabled.level -eq 'checkFirst' -and $disabled.reason -eq 'serviceDisabled') 'the disabled service is to check first'
+& $Exe report 2 1 --since $today --lang fr --data-dir $data --out "$reports/compare-fr.html"
+Check ($LASTEXITCODE -eq 0) 'the HTML report is created'
+& $Exe report 2 1 --lang en --anonymous --data-dir $data --out "$reports/anonymous-en.html"
+$html = Get-Content "$reports/anonymous-en.html" -Raw
+Check ($html -match 'PuTTY' -and $html -notmatch [regex]::Escape($env:COMPUTERNAME) -and $html -notmatch "\b$([regex]::Escape($env:USERNAME))\b") 'the anonymous report hides the PC and the user'
+& $Exe report 2 1 --data-dir $data --out "$reports/anonymous-en.html" 2>$null
+Check ($LASTEXITCODE -eq 1) 'an existing file is not replaced'
+
+'--- Without an earlier snapshot'
+$empty = "$data-empty"
+$watch = [Diagnostics.Stopwatch]::StartNew()
+& $Exe report --data-dir $empty --lang fr --out "$reports/history-fr.html"
+Check ($LASTEXITCODE -eq 0) "the first report, from Windows' history, is created ($([math]::Round($watch.Elapsed.TotalSeconds, 1)) s)"
+& $Exe history --lang en --show-hidden
+$h = (& $Exe history --json | Out-String) | ConvertFrom-Json
+Check ($h.fromHistory) 'the report says that it comes from the history'
+Check ($h.changes.change | Where-Object { $_.source -eq 'programs' -and $_.name -like 'PuTTY*' }) 'the history shows the installed program'
+Check ($h.changes.change | Where-Object { $_.source -eq 'services' -and $_.after.key -eq $service }) 'the history shows the changed service'
+Check ($h.missing.Count -gt 0) 'the history says what is missing'
 
 '--- Undo everything: the PC is back to its first state'
 Start-Process msiexec -ArgumentList "/x `"$msi`" /qn" -Wait
@@ -63,7 +89,7 @@ Remove-ItemProperty $run 'TrialStartupApp'
 Set-Service $service -StartupType $mode
 schtasks /delete /tn TrialTask /f | Out-Null
 Tool snapshot; Tool compare
-Check (@((Compared).changes | Where-Object kind -eq 'removed').Count -eq 3) 'the three removed items appear'
+Check (@((Compared).changes.change | Where-Object kind -eq 'removed').Count -eq 3) 'the three removed items appear'
 $r = (& $Exe compare 4 1 --json --data-dir $data | Out-String) | ConvertFrom-Json
 Check ($r.changes.Count -eq 0) 'first and last snapshots show no change'
 
@@ -87,5 +113,10 @@ Check (-not $limited.machine.elevated) 'standard user: really without administra
 foreach ($s in $limited.sources) { Check ($s.status -in 'ok', 'partial') "standard user: source $($s.source) was read ($($s.items.Count) items)" }
 $r = (& $Exe compare --json --data-dir "$share\data" | Out-String) | ConvertFrom-Json
 Check ($r.changes.Count -eq 0) 'standard user: two snapshots in a row show no change'
+
+$p = Start-Process (Join-Path $share 'tool.exe') -ArgumentList "history --lang en" -Credential $credential -LoadUserProfile `
+    -WorkingDirectory $share -Wait -PassThru -RedirectStandardOutput "$share\history.txt" -RedirectStandardError "$share\historyerr.txt"
+Get-Content "$share\history.txt", "$share\historyerr.txt"
+Check ($p.ExitCode -eq 0) 'standard user: the history works'
 
 if ($failed) { exit 1 }

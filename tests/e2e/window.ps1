@@ -10,7 +10,6 @@ Add-Type -Namespace Native -Name Window -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
 [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
-[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr w, string text);
 [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
 [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
 '@
@@ -110,14 +109,14 @@ try {
     $dialogClass = [Windows.Automation.AndCondition]::new(
         [Windows.Automation.PropertyCondition]::new($UIA::ClassNameProperty, '#32770'), [Windows.Automation.PropertyCondition]::new($UIA::ProcessIdProperty, $process.Id))
     $dialog = Wait-For { $UIA::RootElement.FindFirst($Descendants, $dialogClass) } 'save dialog' 30
-    # Messages instead of keys: another window may hold the keyboard on a test machine.
-    $edit = Wait-For { $dialog.FindFirst($Descendants, [Windows.Automation.AndCondition]::new(
-        [Windows.Automation.PropertyCondition]::new($UIA::AutomationIdProperty, '1001'), [Windows.Automation.PropertyCondition]::new($UIA::ClassNameProperty, 'Edit'))) } 'file name box' 20
+    # The proposed name and folder are kept, and no key is used: another window may hold the keyboard on a test machine.
+    $save = Wait-For { $dialog.FindFirst($Descendants, [Windows.Automation.AndCondition]::new(
+        [Windows.Automation.PropertyCondition]::new($UIA::AutomationIdProperty, '1'), [Windows.Automation.PropertyCondition]::new($UIA::ClassNameProperty, 'Button'))) } 'save button' 20
     Start-Sleep -Seconds 1
-    $setText = 0x000C; $command = 0x0111; $ok = 1
-    [Native.Window]::SendMessage($edit.Current.NativeWindowHandle, $setText, 0, $file) | Out-Null
-    [Native.Window]::PostMessage($dialog.Current.NativeWindowHandle, $command, $ok, 0) | Out-Null
-    Wait-For { Test-Path $file } 'exported report' 20 | Out-Null
+    $click = 0x00F5
+    [Native.Window]::PostMessage($save.Current.NativeWindowHandle, $click, 0, 0) | Out-Null
+    $saved = Wait-For { if ((Find 'Message').Current.Name -match 'Report saved: (.+)$') { $Matches[1] } } 'exported report' 20
+    Copy-Item $saved $file
     Start-Sleep -Milliseconds 800
     $html = Get-Content $file -Raw
     Check ($html -match 'TrialWindowApp' -and $html -notmatch [regex]::Escape($env:COMPUTERNAME)) 'the report is saved, without the PC name'

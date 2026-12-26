@@ -177,7 +177,7 @@ internal static class ReportPrinter
         {
             Title(t["report.signs"]);
             foreach (var s in r.Signs)
-                Console.WriteLine($"  ! {t["sign." + s.Kind]}{(s.Detail.Length > 0 ? $" : {s.Detail}" : "")} ({t.Format("report.times", s.Count)}, {t.Format("report.lastOn", t.Date(s.Last))})");
+                Console.WriteLine($"  ! {t.Sign(s)}");
         }
         if (r.Missing.Count + r.NotComparable.Count > 0)
         {

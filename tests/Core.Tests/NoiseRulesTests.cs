@@ -136,4 +136,25 @@ public class NoiseRulesTests
         foreach (var source in Sources.All) Assert.Contains("source." + source, Texts.All.Keys);
         Assert.All(Texts.All.Values, t => Assert.False(string.IsNullOrWhiteSpace(t.Fr) || string.IsNullOrWhiteSpace(t.En)));
     }
+
+    [Theory]
+    [InlineData("Mise à jour de la sélection disjointe pour Microsoft Defender Antivirus – 2267602 Ko (version 1.463.493.0) – Canal actuel (large)")]
+    [InlineData("Mise à jour pour Microsoft Defender Antivirus plateforme anti-programme malveillant – Ko4052623 (version 4.18.26110.10)")]
+    [InlineData("Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.403.1.0)")]
+    public void Antivirus_updates_are_hidden_even_when_windows_translates_KB(string title) =>
+        Hidden("routineUpdate", Make.Compare(Sources.Updates, [], [Make.Item("history:some-guid", title, ("date", "2026-01-12T00:00:00Z"))]));
+
+    [Fact]
+    public void Shared_components_updated_by_the_store_are_hidden() => Hidden("sharedComponent",
+        Make.Compare(Sources.Updates, [], [Make.Item("history:x", "9NRZT3Q9R3DL-Microsoft.WindowsAppRuntime.2", ("date", "2026-01-12T00:00:00Z"))]));
+
+    [Fact]
+    public void The_disguised_version_of_windows_files_is_not_a_change()
+    {
+        static Item Driver(string version) => Make.Item("kernel:acpi", "ACPI", ("kind", "kernel"), ("version", version));
+        var same = Make.Compare(Sources.Drivers, [Driver("6.2.26100.9818")], [Driver("10.0.26100.9818")]);
+        Assert.Empty(same.Changes);
+        Assert.Empty(same.Hidden);
+        Shown(Make.Compare(Sources.Drivers, [Driver("6.2.26100.9818")], [Driver("10.0.26100.9999")]));
+    }
 }

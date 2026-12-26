@@ -20,6 +20,10 @@ public sealed record LogCoverage(string Name, DateTimeOffset? Oldest, string? Er
 /// </summary>
 public static partial class History
 {
+    /// <summary>Property of a driver that an application sets up again each time it starts. Its value is the number of times.</summary>
+    public const string Reloaded = "reloaded";
+    private const int ReloadedFrom = 3;
+
     public static readonly TimeSpan DefaultPeriod = TimeSpan.FromDays(30);
 
     [GeneratedRegex(@"\.sys\b", RegexOptions.IgnoreCase)]
@@ -106,20 +110,31 @@ public static partial class History
         var fromServiceManager = events.Where(e => e.Provider == "Service Control Manager").ToList();
         foreach (var group in fromServiceManager.Where(e => e.Id == 7045 && e["ServiceName"].Length > 0).GroupBy(e => e["ServiceName"], StringComparer.OrdinalIgnoreCase))
         {
-            var e = group.Last();
-            var path = e["ImagePath"];
+            var path = group.Last()["ImagePath"];
             var isDriver = DriverFile().IsMatch(path);
+            var reloaded = isDriver && group.Count() >= ReloadedFrom;
+            // The first time is the closest to the moment when it really came.
+            var e = reloaded ? group.First() : group.Last();
+            // The device it belongs to is already listed, under a readable name.
+            var company = Items(now, Sources.Drivers).FirstOrDefault(i => i.Key.StartsWith("kernel:", StringComparison.Ordinal) && string.Equals(i.Name, group.Key, StringComparison.OrdinalIgnoreCase))?.Get("company");
+            if (isDriver && path.Contains(@"\DriverStore\FileRepository\", StringComparison.OrdinalIgnoreCase)
+                && company is not null && events.Any(d => IsDeviceSetup(d) && d["DriverProvider"] == company)) continue;
+            // A long name can look like a secret. The file name is then easier to recognise than a mask.
+            var name = group.Key.Contains(SecretMasker.Mask, StringComparison.Ordinal) && path.Length > 0 ? path.Trim('"').Split('\\')[^1] : group.Key;
             var item = isDriver
-                ? Made("kernel:" + group.Key, group.Key, ("kind", "kernel"), ("path", path),
-                    ("company", Items(now, Sources.Drivers).FirstOrDefault(i => i.Key.StartsWith("kernel:", StringComparison.Ordinal) && string.Equals(i.Name, group.Key, StringComparison.OrdinalIgnoreCase))?.Get("company")))
-                : Made(group.Key, group.Key, ("path", path));
+                ? Made("kernel:" + group.Key, name, ("kind", "kernel"), ("path", path),
+                    ("company", company), (Reloaded, reloaded ? group.Count().ToString(CultureInfo.InvariantCulture) : null))
+                : Made(group.Key, name, ("path", path));
             found.Add((Added(isDriver ? Sources.Drivers : Sources.Services, item), When.At(e.Time)));
         }
 
+        var added = fromServiceManager.Where(e => e.Id == 7045).Select(e => e["ServiceName"]).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var services = Items(now, Sources.Services).ToDictionary(i => i.Key, StringComparer.OrdinalIgnoreCase);
         foreach (var group in fromServiceManager.Where(e => e.Id == 7040).GroupBy(e => e["param4"].Length > 0 ? e["param4"] : e["param1"], StringComparer.OrdinalIgnoreCase))
         {
             // Windows writes the modes in its own language. The end state is taken from the PC itself.
+            // A new service is listed once, with the way it starts now.
+            if (added.Contains(group.Key)) continue;
             var (first, last) = (group.First(), group.Last());
             if (first["param2"] == last["param3"] || !services.TryGetValue(group.Key, out var service)) continue;
             var before = Made(service.Key, service.Name, ("start", first["param2"]));
@@ -131,20 +146,30 @@ public static partial class History
         }
     }
 
+    private static bool IsDeviceSetup(LogEvent e) => e.Provider == "Microsoft-Windows-Kernel-PnP" && e.Id == 400
+        && e["DriverProvider"].Length > 0 && !e["DriverProvider"].StartsWith("Microsoft", StringComparison.OrdinalIgnoreCase);
+
     // Windows logs a line each time it sets up a device, even with the driver it already had.
     private static void Drivers(Snapshot now, IReadOnlyList<LogEvent> events, List<(Change, When)> found)
     {
-        foreach (var group in events.Where(e => e.Provider == "Microsoft-Windows-Kernel-PnP" && e.Id == 400
-                     && e["DriverProvider"].Length > 0 && !e["DriverProvider"].StartsWith("Microsoft", StringComparison.OrdinalIgnoreCase))
-                 .GroupBy(e => (Inf: e["DriverName"].ToLowerInvariant(), Version: e["DriverVersion"])))
+        var listed = new Dictionary<string, int>();
+        foreach (var group in events.Where(IsDeviceSetup).GroupBy(e => (Inf: e["DriverName"].ToLowerInvariant(), Version: e["DriverVersion"])))
         {
             var e = group.First();
             // The log only knows the driver file. The devices that use it now have a readable name.
             var devices = Items(now, Sources.Drivers).Where(i => i.Get("company") == e["DriverProvider"] && i.Get("version") == e["DriverVersion"])
                 .Select(i => i.Name).Distinct().Take(3).ToList();
             var name = devices.Count > 0 ? string.Join(", ", devices) : $"{e["DriverProvider"]} ({e["DriverName"]})";
-            found.Add((Added(Sources.Drivers, Made($"device:{e["ClassGuid"]}|{name}", name,
-                ("kind", "device"), ("version", e["DriverVersion"]), ("company", e["DriverProvider"]))), When.At(e.Time)));
+            var change = Added(Sources.Drivers, Made($"device:{e["ClassGuid"]}|{name}", name,
+                ("kind", "device"), ("version", e["DriverVersion"]), ("company", e["DriverProvider"])));
+            // One package holds several driver files. It is listed once, for its most important part.
+            var package = $"{name}|{e["DriverVersion"]}";
+            if (!listed.TryGetValue(package, out var at))
+            {
+                listed[package] = found.Count;
+                found.Add((change, When.At(e.Time)));
+            }
+            else if (Ranking.Rank(change, default!, null).Level < Ranking.Rank(found[at].Item1, default!, null).Level) found[at] = (change, found[at].Item2);
         }
     }
 

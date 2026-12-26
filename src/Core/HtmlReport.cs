@@ -92,6 +92,13 @@ public static class HtmlReport
         Line("</nav>");
         Line($"<p>{E(t[r.Changes.Count == 0 ? "report.nothing" : "report.intro"])}</p>");
 
+        if (r.Signs.Any(s => s.Serious))
+        {
+            Line($"<div class=\"box\"><h2>{E(t["report.seriousSigns"])}</h2><ul class=\"plain\">");
+            foreach (var s in r.Signs.Where(s => s.Serious)) Line($"<li>{E(t.Sign(s))}</li>");
+            Line($"</ul><p>{E(t["report.seriousSignsHelp"])}</p></div>");
+        }
+
         foreach (var (level, css) in levels)
         {
             var group = r.Changes.Where(c => c.Level == level).ToList();
@@ -107,7 +114,7 @@ public static class HtmlReport
         {
             Line($"<section><h2>{E(t["report.signs"])}</h2><p class=\"help\">{E(t["report.signsHelp"])}</p><div class=\"change\"><table class=\"signs\"><tbody>");
             foreach (var s in r.Signs)
-                Line($"<tr><td>{E(t["sign." + s.Kind])}</td><td>{E(s.Detail)}</td><td>{E(t.Format("report.times", s.Count))}, {E(t.Format("report.lastOn", t.Date(s.Last)))}</td></tr>");
+                Line($"<tr><td>{E(t["sign." + s.Kind])}</td><td>{E(s.Detail)}</td><td>{E(t.SignDates(s))}</td></tr>");
             Line("</tbody></table></div></section>");
         }
 

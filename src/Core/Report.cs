@@ -4,7 +4,11 @@ namespace PcWhatChanged.Core;
 public sealed record Note(string Key, params IReadOnlyList<object> Args);
 
 /// <summary>A trace of trouble found in Windows' logs. It helps to date a problem, it is not a change.</summary>
-public sealed record Sign(string Kind, string Detail, DateTimeOffset First, DateTimeOffset Last, int Count);
+public sealed record Sign(string Kind, string Detail, DateTimeOffset First, DateTimeOffset Last, int Count)
+{
+    /// <summary>The whole PC failed, not just one application.</summary>
+    public bool Serious => Kind is "blueScreen" or "suddenStop" or "hardwareError" or "badBlock";
+}
 
 /// <summary>Everything one report says, whatever the way it is shown.</summary>
 public sealed record Report

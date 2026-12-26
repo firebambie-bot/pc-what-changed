@@ -51,7 +51,7 @@ internal static partial class UpdateCollector
             if (result is not (succeeded or succeededWithErrors)) continue;
             string title = entry.Title ?? "";
             if (title.Length == 0) continue;
-            var kb = Kb().Match(title) is { Success: true } m ? m.Value.ToUpperInvariant() : null;
+            var kb = UpdateTitle.Kb(title);
             var key = "history:" + (kb ?? (string)entry.UpdateIdentity.UpdateID);
             if (!seen.Add(key) || (int)entry.Operation != installation) continue;
             var date = DateTime.SpecifyKind((DateTime)entry.Date, DateTimeKind.Utc);

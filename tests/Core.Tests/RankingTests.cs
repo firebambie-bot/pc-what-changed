@@ -25,7 +25,7 @@ public class RankingTests
     {
         { "gpu driver", Level.CheckFirst, "driverSensitive" },
         { "printer driver", Level.Possible, "driverOther" },
-        { "microsoft driver", Level.Possible, "driverMicrosoft" },
+        { "microsoft driver", Level.Unlikely, "driverMicrosoft" },
         { "new kernel driver", Level.CheckFirst, "kernelDriverAdded" },
         { "program", Level.Possible, "programAdded" },
         { "vpn", Level.CheckFirst, "deepTool" },

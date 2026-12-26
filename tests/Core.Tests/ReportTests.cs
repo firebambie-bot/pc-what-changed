@@ -135,4 +135,55 @@ public class ReportTests
         Assert.False(combined.FromHistory);
         Assert.Contains(combined.Missing, n => n.Key == "missing.beforeFirst");
     }
+
+    // The cases below come from the report of a real gaming PC.
+
+    private static readonly (string, string)[] Gpu = [("DriverProvider", "AMD"), ("DriverVersion", "32.0"), ("ClassGuid", "{4d36e968-e325-11ce-bfc1-08002be10318}")];
+
+    [Fact]
+    public void A_driver_package_is_listed_once_for_its_most_important_part()
+    {
+        var now = Make.Snapshot(Make.Day2, Make.Source(Sources.Drivers,
+            Make.Item("device:x", "Radeon", ("company", "AMD"), ("version", "32.0")), Make.Item("kernel:amduw23g", "amduw23g", ("kind", "kernel"), ("company", "AMD"))));
+        const string pnp = "Microsoft-Windows-Kernel-PnP";
+        var r = Rebuild(now,
+            Event(pnp, 400, 1, ("DriverProvider", "AMD"), ("DriverVersion", "32.0"), ("DriverName", "oem2.inf"), ("ClassGuid", "{5c4c3332-344d-483c-8739-259e934c9cc8}")),
+            Event(pnp, 400, 1, [.. Gpu, ("DriverName", "oem1.inf")]),
+            Event("Service Control Manager", 7045, 1, ("ServiceName", "amduw23g"), ("ImagePath", @"\SystemRoot\System32\DriverStore\FileRepository\u1.inf_amd64_x\amdkmdag.sys")));
+        Assert.Equal(("Radeon", "driverSensitive"), Assert.Single(r.Changes) is var c ? (c.Change.Name, c.Reason) : default);
+    }
+
+    [Fact]
+    public void A_driver_set_up_at_each_start_is_dated_from_the_first_time()
+    {
+        LogEvent Load(int day) => Event("Service Control Manager", 7045, day, ("ServiceName", "HWiNFO"), ("ImagePath", @"C:\WINDOWS\TEMP\HWiNFO.sys"));
+        var change = Assert.Single(Rebuild(Make.Snapshot(Make.Day2), Load(1), Load(2), Load(3)).Changes);
+        Assert.Equal((Level.Possible, "driverReloaded", Make.Day1.AddDays(1)), (change.Level, change.Reason, change.When.From));
+        Assert.Equal("kernelDriverAdded", Assert.Single(Rebuild(Make.Snapshot(Make.Day2), Load(1)).Changes).Reason);
+    }
+
+    [Fact]
+    public void A_masked_driver_name_is_replaced_by_its_file() =>
+        Assert.Equal("CorsairLLAccess64.sys", Assert.Single(Rebuild(Make.Snapshot(Make.Day2), Event("Service Control Manager", 7045, 1,
+            ("ServiceName", "***"), ("ImagePath", @"C:\Program Files\Corsair\CorsairLLAccess64.sys"))).Changes).Change.Name);
+
+    [Fact]
+    public void A_new_service_is_not_listed_a_second_time_as_modified()
+    {
+        var now = Make.Snapshot(Make.Day2, Make.Source(Sources.Services, Make.Item("Svc", "Svc", ("start", "auto"))));
+        var r = Rebuild(now, Event("Service Control Manager", 7045, 1, ("ServiceName", "Svc"), ("ImagePath", @"C:\x\svc.exe")),
+            Event("Service Control Manager", 7040, 1, ("param1", "Svc"), ("param2", "Démarrage automatique"), ("param3", "Démarrage à la demande"), ("param4", "Svc")));
+        Assert.Equal("serviceAdded", Assert.Single(r.Changes).Reason);
+    }
+
+    [Fact]
+    public void Serious_failures_come_before_the_changes_in_the_report()
+    {
+        var r = Rebuild(Make.Snapshot(Make.Day2), Event("Microsoft-Windows-WER-SystemErrorReporting", 1001, 1, ("param1", "0x0000009f (0x3, 0x0)")),
+            Event("Application Error", 1000, 1, ("0", "game.exe")));
+        var html = HtmlReport.Write(r, Texts.For("en"), anonymous: false);
+        var box = html.IndexOf("Windows recorded serious failures", StringComparison.Ordinal);
+        Assert.InRange(box, 1, html.IndexOf("id=\"first\"", StringComparison.Ordinal));
+        Assert.DoesNotContain("game.exe", html[box..html.IndexOf("id=\"first\"", StringComparison.Ordinal)]);
+    }
 }

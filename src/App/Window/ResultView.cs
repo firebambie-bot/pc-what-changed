@@ -33,7 +33,10 @@ internal sealed class ResultView
         }).ToList();
         SignsTitle = t["report.signs"];
         SignsHelp = t["report.signsHelp"];
-        Signs = r.Signs.Select(s => $"{t["sign." + s.Kind]}{(s.Detail.Length > 0 ? $" : {s.Detail}" : "")} ({t.Format("report.times", s.Count)}, {t.Format("report.lastOn", t.Date(s.Last))})").ToList();
+        Signs = r.Signs.Select(t.Sign).ToList();
+        SeriousTitle = t["report.seriousSigns"];
+        Serious = r.Signs.Where(s => s.Serious).Select(t.Sign).ToList();
+        SeriousHelp = t["report.seriousSignsHelp"];
         MissingTitle = t["report.missing"];
         Missing = r.Missing.Select(t.Note).Concat(r.NotComparable.Select(t.Unknown)).ToList();
         HiddenTitle = $"{t["report.hidden"]} ({r.Hidden.Count})";
@@ -49,6 +52,10 @@ internal sealed class ResultView
     public string SignsTitle { get; }
     public string SignsHelp { get; }
     public IReadOnlyList<string> Signs { get; }
+    public string SeriousTitle { get; }
+    public IReadOnlyList<string> Serious { get; }
+    public string SeriousHelp { get; }
+    public bool HasSerious => Serious.Count > 0;
     public bool HasSigns => Signs.Count > 0;
     public bool HasMissing => Missing.Count > 0;
     public bool HasHidden => Hidden.Count > 0;

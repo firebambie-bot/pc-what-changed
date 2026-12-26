@@ -64,6 +64,12 @@ public static partial class Comparer
     [GeneratedRegex(@"v?\d+(?:\.\d+)+", RegexOptions.IgnoreCase)]
     private static partial Regex VersionNumber();
 
+    // Windows gives "6.2" instead of "10.0" to a program that does not declare that it knows Windows 10, as the first versions of this tool.
+    [GeneratedRegex(@"^6\.2\.(?=\d{5}\.)")]
+    private static partial Regex DisguisedVersion();
+
+    private static string? RealVersion(string? version) => version is null ? null : DisguisedVersion().Replace(version, "10.0.");
+
     [GeneratedRegex(@"\s+")]
     private static partial Regex Blanks();
 
@@ -161,6 +167,7 @@ public static partial class Comparer
                 var (x, y) = (old.Get(field), now.Get(field));
                 if (string.Equals(x, y, StringComparison.OrdinalIgnoreCase)) continue;
                 if (field == "freeBytes" && NoiseRules.IsNegligibleSpace(x, y)) continue;
+                if (source == Sources.Drivers && field == "version" && RealVersion(x) == RealVersion(y)) continue;
                 var oneMissing = x is null || y is null;
                 if (oneMissing && (BestEffort.Contains((source, field)) || before.CollectorVersion != after.CollectorVersion)) continue;
                 fields.Add(new(field, x, y));

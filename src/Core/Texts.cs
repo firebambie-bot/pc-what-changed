@@ -57,6 +57,11 @@ public sealed class Texts(string language)
             if (item.Get(field) is { } value) yield return (this["field." + field], Value(field, value));
     }
 
+    /// <summary>What happened, how many times and when, in one line.</summary>
+    public string Sign(Sign s) => $"{this["sign." + s.Kind]}{(s.Detail.Length > 0 ? $" {s.Detail}" : "")} : {SignDates(s)}";
+
+    public string SignDates(Sign s) => $"{Format("report.times", s.Count)}, {(s.Count == 1 ? Format("report.lastOn", Date(s.Last)) : Format("report.between", Date(s.First), Date(s.Last)))}";
+
     /// <summary>A stored value as a person would read it.</summary>
     public string Value(string field, string? value)
     {

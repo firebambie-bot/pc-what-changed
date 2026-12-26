@@ -83,7 +83,9 @@ public static class NoiseRules
 
     private static string? Update(Change c, Item item, NoiseContext context)
     {
-        var kb = item.Get("kb");
+        // Older snapshots did not recognise the translated numbers.
+        var kb = item.Get("kb") ?? UpdateTitle.Kb(item.Name);
+        if (UpdateTitle.StorePackage(item.Name) is { } package && SharedPackages.Any(p => package.StartsWith(p, StringComparison.OrdinalIgnoreCase))) return "sharedComponent";
         if (kb is not null && RoutineUpdates.Contains(kb)) return "routineUpdate";
         if (item.Key.StartsWith("history:", StringComparison.Ordinal))
         {
@@ -101,6 +103,8 @@ public static class NoiseRules
     private static string? Driver(Change c, Item item, NoiseContext context)
     {
         if (item.Key.StartsWith("kernel:MpKsl", StringComparison.OrdinalIgnoreCase)) return "routineUpdate";
+        // The antivirus of Windows replaces its own drivers.
+        if ((item.Get("path") ?? "").Contains(@"\drivers\wd\", StringComparison.OrdinalIgnoreCase)) return "routineUpdate";
         if (OnlyVersionInPath(c, "path")) return "versionInPath";
         var fromMicrosoft = (item.Get("company") ?? "").StartsWith("Microsoft", StringComparison.OrdinalIgnoreCase);
         var microsoftUpgrade = c.Kind == ChangeKind.Modified && fromMicrosoft && c.Fields.All(f => f.Field is "version" or "path");

@@ -68,7 +68,7 @@ public static partial class Ranking
             Sources.StoreApps => c.Kind == ChangeKind.Removed ? (Level.Possible, "programRemoved") : (Level.Unlikely, "storeApp"),
             Sources.Updates => Update(c, item),
             Sources.Drivers => Driver(c, item),
-            Sources.Services => Service(c),
+            Sources.Services => Service(c, item),
             Sources.Startup => Startup(c, item),
             Sources.Tasks => ScheduledTask(c, item),
             Sources.Disks => Disk(c, item),
@@ -103,6 +103,7 @@ public static partial class Ranking
             var newVersion = Changed(c, "release") || c.Fields.Any(f => f.Field == "build" && f.Before?.Split('.')[0] != f.After?.Split('.')[0]);
             return newVersion ? (Level.CheckFirst, "newWindowsVersion") : (Level.Possible, "windowsUpdate");
         }
+        if (UpdateTitle.StorePackage(item.Name) is not null) return (Level.Unlikely, "storeApp");
         return c.Kind == ChangeKind.Removed ? (Level.Possible, "updateRemoved") : (Level.Possible, "windowsUpdate");
     }
 
@@ -112,17 +113,19 @@ public static partial class Ranking
         if (item.Get("kind") == "kernel")
         {
             if (Became(c, "start", "disabled")) return (Level.CheckFirst, "driverDisabled");
-            if (fromMicrosoft) return (Level.Possible, "driverMicrosoft");
+            if (fromMicrosoft) return (Level.Unlikely, "driverMicrosoft");
+            if (item.Get(History.Reloaded) is not null) return (Level.Possible, "driverReloaded");
             return c.Kind == ChangeKind.Added ? (Level.CheckFirst, "kernelDriverAdded") : (Level.Possible, "kernelDriver");
         }
-        if (fromMicrosoft) return (Level.Possible, "driverMicrosoft");
+        if (fromMicrosoft) return (Level.Unlikely, "driverMicrosoft");
         return SensitiveDeviceClasses.Any(g => item.Key.Contains(g, StringComparison.OrdinalIgnoreCase))
             ? (Level.CheckFirst, "driverSensitive")
             : (Level.Possible, "driverOther");
     }
 
-    private static (Level, string) Service(Change c)
+    private static (Level, string) Service(Change c, Item item)
     {
+        if (c.Kind != ChangeKind.Modified && UpdaterName().IsMatch(item.Key)) return (Level.Unlikely, "serviceUpdater");
         if (c.Kind == ChangeKind.Added) return (Level.Possible, "serviceAdded");
         if (c.Kind == ChangeKind.Removed) return (Level.Possible, "serviceRemoved");
         if (Became(c, "start", "disabled")) return (Level.CheckFirst, "serviceDisabled");

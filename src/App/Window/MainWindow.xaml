@@ -128,6 +128,14 @@
             <CheckBox AutomationProperties.AutomationId="HideNames" VerticalAlignment="Center" Content="{Binding T[gui.hideNames]}" IsChecked="{Binding HideNames}"/>
           </WrapPanel>
 
+          <Border Background="{DynamicResource InfoBack}" CornerRadius="8" Padding="16,10" Margin="0,8,0,4" Visibility="{Binding HasSerious, Mode=OneTime, Converter={StaticResource Visible}}">
+            <StackPanel>
+              <TextBlock Style="{StaticResource Text}" Foreground="{DynamicResource InfoInk}" FontWeight="SemiBold" Text="{Binding SeriousTitle, Mode=OneTime}"/>
+              <ItemsControl ItemsSource="{Binding Serious, Mode=OneTime}" ItemTemplate="{StaticResource Line}" Focusable="False"/>
+              <TextBlock Style="{StaticResource Text}" Text="{Binding SeriousHelp, Mode=OneTime}"/>
+            </StackPanel>
+          </Border>
+
           <ItemsControl ItemsSource="{Binding Levels, Mode=OneTime}" Focusable="False">
             <ItemsControl.ItemTemplate>
               <DataTemplate>

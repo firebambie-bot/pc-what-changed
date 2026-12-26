@@ -63,8 +63,10 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         Export = Add(ExportAsync);
         Open = Add(OpenAsync);
         SwitchLanguage = Add(SwitchLanguageAsync);
+        SwitchDaily = Add(SwitchDailyAsync);
         _message = () => T["gui.welcome"];
         RefreshSnapshots();
+        RefreshDaily();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -78,6 +80,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     public Command Export { get; }
     public Command Open { get; }
     public Command SwitchLanguage { get; }
+    public Command SwitchDaily { get; }
 
     public DateTime Today => DateTime.Today;
     public DateTime? ProblemDate { get; set; } = DateTime.Today;
@@ -89,6 +92,11 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     public SnapshotChoice? Second { get; set; }
     public bool CanCompare => Snapshots.Count >= 2;
     public string SnapshotSummary => Snapshots.Count == 0 ? T["gui.noSnapshot"] : T.Format("gui.snapshots", Snapshots.Count, Snapshots[0].Text);
+
+    private DailyStatus? _daily;
+    /// <summary>What Windows really has, never what was last clicked.</summary>
+    public bool DailyOn => _daily?.State == DailyState.On;
+    public string DailyText => _daily?.Describe(T) ?? "";
 
     public bool Busy { get; private set; }
     public string Message => _message?.Invoke() ?? "";
@@ -125,6 +133,31 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         if (Snapshots.FirstOrDefault()?.Id == latest && First is not null && Second is not null) return;
         First = Snapshots.ElementAtOrDefault(1);
         Second = Snapshots.ElementAtOrDefault(0);
+    }
+
+    private void RefreshDaily()
+    {
+        try { _daily = DailyTask.Status(); }
+        catch (Exception e)
+        {
+            _daily = null;
+            _message = () => T.Format("gui.failed", e.Message);
+        }
+    }
+
+    private Task SwitchDailyAsync()
+    {
+        var daily = new DailyTask(_store, _keep, T);
+        try
+        {
+            if (DailyOn) daily.TurnOff();
+            else daily.TurnOn();
+            _message = null;
+        }
+        catch (Exception e) { _message = () => e is UserException ? e.Message : T.Format("gui.failed", e.Message); }
+        RefreshDaily();
+        Changed();
+        return Task.CompletedTask;
     }
 
     /// <summary>Runs long work away from the window, and turns any failure into a message.</summary>

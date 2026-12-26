@@ -68,6 +68,16 @@ try {
     Check ($process.MainWindowTitle -eq "Qu'est-ce qui a changé sur ce PC ?") 'the window opens in French'
     Save-Shot '1-start-fr'
 
+    function Click-Daily { (Find 'Daily').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle(); Start-Sleep -Seconds 2 }
+    function Is-Ticked { (Find 'Daily').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq 'On' }
+    function Is-Scheduled { [bool](Get-ScheduledTask | Where-Object TaskName -like 'pc-what-changed*') }
+    Check (-not (Is-Ticked) -and -not (Is-Scheduled)) 'the daily snapshot is off at first'
+    Click-Daily
+    Check ((Is-Ticked) -and (Is-Scheduled)) "ticking the box creates the task ($((Find 'DailyText').Current.Name))"
+    Save-Shot '1b-daily-fr'
+    Click-Daily
+    Check (-not (Is-Ticked) -and -not (Is-Scheduled)) 'clearing the box deletes it'
+
     (Find 'More').GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
     Start-Sleep -Milliseconds 400
     Push 'Snapshot'; Wait-Idle
@@ -129,6 +139,7 @@ try {
     Open-Tool 'fr'
     (Find 'DateUnknown').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
     Push 'Search'; Wait-Idle
+    Start-Sleep -Seconds 1
     Save-Shot '4-dark-fr'
     Check ((Get-Texts) -match 'TrialWindowApp') 'the search works without a date, in dark mode'
 }

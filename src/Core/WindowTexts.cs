@@ -6,7 +6,7 @@ internal static class WindowTexts
     public static readonly Dictionary<string, (string Fr, string En)> All = new()
     {
         ["gui.title"] = ("Qu'est-ce qui a changé sur ce PC ?", "What changed on this PC?"),
-        ["gui.promise"] = ("Lecture seule : rien n'est modifié sur ce PC, rien n'est envoyé.", "Read-only: nothing is modified on this PC, nothing is sent."),
+        ["gui.promise"] = ("Lecture seule : l'outil observe, il ne répare rien et n'envoie rien.", "Read-only: the tool observes, it repairs nothing and sends nothing."),
         ["gui.language"] = ("English", "Français"),
         ["gui.language.help"] = ("Afficher l'outil en anglais", "Show the tool in French"),
         ["gui.when"] = ("Le problème a commencé le", "The problem started on"),
@@ -33,5 +33,18 @@ internal static class WindowTexts
         ["gui.welcome"] = ("Indiquez quand le problème a commencé, puis lancez la recherche.", "Say when the problem started, then start the search."),
         ["gui.dateNeeded"] = ("Choisissez une date, ou cochez « Je ne sais pas ».", "Choose a date, or tick \"I don't know\"."),
         ["gui.sameSnapshot"] = ("Choisissez deux relevés différents.", "Choose two different snapshots."),
+
+        ["daily.choice"] = ("Prendre un relevé chaque jour", "Take a snapshot every day"),
+        ["daily.help"] = (
+            "Crée une tâche planifiée Windows à votre nom, vers 12 h 30, sans droits administrateur. Décocher la case la supprime.",
+            "Creates a Windows scheduled task in your name, around 12:30 PM, without administrator rights. Clearing the box deletes it."),
+        ["daily.off"] = ("Relevé quotidien désactivé.", "Daily snapshot is off."),
+        ["daily.neverRun"] = ("Relevé quotidien activé. Premier passage à venir.", "Daily snapshot is on. It has not run yet."),
+        ["daily.last"] = ("Relevé quotidien activé. Dernier passage le {0}.", "Daily snapshot is on. Last run on {0}."),
+        ["daily.lastFailed"] = ("Relevé quotidien activé, mais le passage du {0} a échoué.", "Daily snapshot is on, but the run on {0} failed."),
+        ["daily.programMissing"] = ("Le relevé quotidien ne marche plus : le programme a été déplacé ou supprimé. Activez-le de nouveau.", "The daily snapshot no longer works: the program was moved or deleted. Turn it on again."),
+        ["daily.disabled"] = ("Le relevé quotidien a été désactivé dans le Planificateur de tâches de Windows.", "The daily snapshot was disabled in Windows Task Scheduler."),
+        ["daily.temporaryFolder"] = ("Le programme est ouvert depuis un dossier temporaire. Copiez-le d'abord dans un dossier durable, puis activez le relevé quotidien.", "The program was opened from a temporary folder. Copy it to a lasting folder first, then turn on the daily snapshot."),
+        ["daily.refused"] = ("Windows a refusé ce changement : {0}", "Windows refused this change: {0}"),
     };
 }

@@ -155,6 +155,7 @@ public sealed class Texts(string language)
         ["hidden.versionInPath"] = ("seul le numéro de version du chemin a changé", "only the version number in the path changed"),
         ["hidden.followsWindows"] = ("suit la mise à jour de Windows", "follows the Windows update"),
         ["hidden.selfManaged"] = ("géré par Windows lui-même", "managed by Windows itself"),
+        ["hidden.ownTask"] = ("relevé quotidien de cet outil", "daily snapshot of this tool"),
         ["hidden.smallSpaceChange"] = ("petite variation d'espace libre", "small change in free space"),
 
         ["unknown.beforeUnreadable"] = ("non lu dans le premier relevé", "not read in the first snapshot"),
@@ -190,6 +191,7 @@ public sealed class Texts(string language)
             """
             pc-what-changed : qu'est-ce qui a changé sur mon PC ?
             Lecture seule : cet outil ne modifie, ne désinstalle et ne répare rien.
+            Seule exception, si vous la demandez : la tâche planifiée du relevé quotidien.
 
               (sans commande)             ouvrir la fenêtre
               snapshot                    prendre un relevé
@@ -200,6 +202,8 @@ public sealed class Texts(string language)
               report                      prendre un relevé, puis créer le rapport le plus complet possible
               report 3 1                  rapport HTML entre deux relevés existants
               report --history            rapport HTML à partir de l'historique de Windows
+              daily                       dire si le relevé quotidien est activé
+              daily on | daily off        activer ou désactiver le relevé quotidien
 
             Options
               --since 2026-01-31          depuis quand le problème existe (compare, history, report)
@@ -214,6 +218,7 @@ public sealed class Texts(string language)
             """
             pc-what-changed: what changed on my PC?
             Read-only: this tool does not modify, uninstall or repair anything.
+            Only exception, if you ask for it: the scheduled task of the daily snapshot.
 
               (no command)                open the window
               snapshot                    take a snapshot
@@ -224,6 +229,8 @@ public sealed class Texts(string language)
               report                      take a snapshot, then create the fullest report possible
               report 3 1                  HTML report between two existing snapshots
               report --history            HTML report from Windows' own history
+              daily                       tell whether the daily snapshot is on
+              daily on | daily off        turn the daily snapshot on or off
 
             Options
               --since 2026-01-31          when the problem started (compare, history, report)

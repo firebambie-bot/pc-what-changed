@@ -96,6 +96,12 @@ internal static class CommandLine
                 return o.History ? Workflow.History(now, o.Problem) : work.Diagnose(now, o.Problem);
             });
             case ["report", var a, var b] when !o.History: return Save(o, t, () => work.Compare(a, b, o.Problem));
+            case ["daily"] or ["daily", "on" or "off"]:
+                var daily = new DailyTask(work.Store, o.Keep, t);
+                if (o.Words[^1] == "on") daily.TurnOn();
+                if (o.Words[^1] == "off") daily.TurnOff();
+                Console.WriteLine(DailyTask.Status().Describe(t));
+                return Ok;
             default: throw new UserException(t.Format("error.usage", string.Join(' ', o.Words)));
         }
     }

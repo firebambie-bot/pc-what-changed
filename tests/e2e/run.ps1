@@ -97,6 +97,28 @@ Check (@((Compared).changes.change | Where-Object kind -eq 'removed').Count -eq 
 $r = (& $Exe compare 4 1 --json --data-dir $data | Out-String) | ConvertFrom-Json
 Check ($r.changes.Count - (By-Windows $r.changes).Count -eq 0) 'nothing remains of the changes made by this trial'
 
+'--- Daily snapshot'
+function Daily-Task { Get-ScheduledTask | Where-Object TaskName -like 'pc-what-changed*' }
+Check (-not (Daily-Task)) 'nothing is scheduled until the user asks'
+Tool daily on
+$task = Daily-Task
+Check ($task -and $task.Principal.RunLevel -eq 'Limited') 'turning it on creates one task, without elevated rights'
+$count = @(Get-ChildItem $data -Filter 'snapshot-*.json.gz').Count
+$task | Start-ScheduledTask
+$limit = (Get-Date).AddSeconds(60)
+do { Start-Sleep 1 } while ((Get-Date) -lt $limit -and ((Daily-Task).State -eq 'Running' -or @(Get-ChildItem $data -Filter 'snapshot-*.json.gz').Count -eq $count))
+Check (@(Get-ChildItem $data -Filter 'snapshot-*.json.gz').Count -eq $count + 1) 'the task takes a snapshot'
+$status = & $Exe daily --lang en; $status
+Check ($status -match 'Last run on') 'the tool tells when it last ran'
+$r = Compared
+Check (-not ($r.changes.change | Where-Object name -like 'pc-what-changed*') -and ($r.hidden | Where-Object reason -eq 'ownTask')) 'its own task is not shown as a change'
+$copy = Join-Path $env:TEMP 'copy.exe'
+Copy-Item $Exe $copy
+& $copy daily on --lang en 2>&1 | Out-String
+Check ($LASTEXITCODE -eq 1) 'it refuses to schedule a program that sits in a temporary folder'
+Tool daily off
+Check (-not (Daily-Task)) 'turning it off deletes the task'
+
 '--- Same thing as a standard user'
 $user = 'trialuser'
 $password = ConvertTo-SecureString ('Aa1!' + [guid]::NewGuid().ToString('N').Substring(0, 12)) -AsPlainText -Force
@@ -125,5 +147,12 @@ $p = Start-Process (Join-Path $share 'tool.exe') -ArgumentList "history --lang e
     -WorkingDirectory $share -Wait -PassThru -RedirectStandardOutput "$share\history.txt" -RedirectStandardError "$share\historyerr.txt"
 Get-Content "$share\history.txt", "$share\historyerr.txt"
 Check ($p.ExitCode -eq 0) 'standard user: the history works'
+
+foreach ($word in 'on', 'off') {
+    $p = Start-Process (Join-Path $share 'tool.exe') -ArgumentList "daily $word --lang en" -Credential $credential -LoadUserProfile -Environment $ownTemp `
+        -WorkingDirectory $share -Wait -PassThru -RedirectStandardOutput "$share\daily.txt" -RedirectStandardError "$share\dailyerr.txt"
+    Get-Content "$share\daily.txt", "$share\dailyerr.txt"
+    Check ($p.ExitCode -eq 0 -and [bool](Daily-Task) -eq ($word -eq 'on')) "standard user: the daily snapshot can be turned $word"
+}
 
 if ($failed) { exit 1 }

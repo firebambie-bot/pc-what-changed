@@ -71,6 +71,12 @@
                   Content="{Binding T[gui.search]}" ToolTip="{Binding T[gui.search.help]}" Command="{Binding Search}"/>
         </WrapPanel>
 
+        <WrapPanel Margin="0,12,0,0">
+          <CheckBox AutomationProperties.AutomationId="Daily" VerticalAlignment="Center" Content="{Binding T[daily.choice]}" ToolTip="{Binding T[daily.help]}"
+                    AutomationProperties.HelpText="{Binding T[daily.help]}" IsChecked="{Binding DailyOn, Mode=OneWay}" Command="{Binding SwitchDaily}" Margin="0,0,16,0"/>
+          <TextBlock AutomationProperties.AutomationId="DailyText" Style="{StaticResource Soft}" VerticalAlignment="Center" Text="{Binding DailyText}"/>
+        </WrapPanel>
+
         <Expander AutomationProperties.AutomationId="More" Header="{Binding T[gui.more]}" Margin="0,14,0,0">
           <StackPanel Margin="0,6,0,0">
             <WrapPanel>

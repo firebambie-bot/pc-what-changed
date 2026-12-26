@@ -25,4 +25,26 @@ public class TaskXmlTests
         Assert.Equal("true", props["highestRights"]);
         Assert.DoesNotContain(props.Values, v => v.Contains("2026"));
     }
+
+    [Fact]
+    public void The_daily_task_runs_without_elevated_rights_or_password()
+    {
+        var xml = DailyTaskDefinition.Xml(@"C:\Tools & co\pc-what-changed.exe", "snapshot --data-dir \"C:\\x\"", "S-1-5-21-1-2-3-1001", new DateTime(2026, 1, 10));
+        var props = TaskXml.Read(xml);
+        Assert.Equal("daily", props["triggers"]);
+        Assert.StartsWith("\"C:\\Tools & co\\pc-what-changed.exe\" snapshot", props["action"]);
+        Assert.DoesNotContain("highestRights", props.Keys);
+        Assert.Contains("InteractiveToken", xml);
+        Assert.Contains("LeastPrivilege", xml);
+    }
+
+    [Fact]
+    public void The_daily_task_of_this_tool_is_not_presented_as_a_change()
+    {
+        var name = DailyTaskDefinition.Name("ana");
+        var r = Make.Compare(Sources.Tasks, [], [Make.Item(@"\" + name, name)]);
+        Assert.Empty(r.Changes);
+        Assert.Equal("ownTask", Assert.Single(r.Hidden).Reason);
+        Assert.Contains("hidden.ownTask", Texts.All.Keys);
+    }
 }

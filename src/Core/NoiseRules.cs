@@ -119,6 +119,7 @@ public static class NoiseRules
 
     private static string? ScheduledTask(Change c, Item item, NoiseContext context)
     {
+        if (item.Key.StartsWith(@"\" + DailyTaskDefinition.NamePrefix, StringComparison.OrdinalIgnoreCase)) return "ownTask";
         if (SelfManagedTasks.Any(p => item.Key.StartsWith(p, StringComparison.OrdinalIgnoreCase))) return "selfManaged";
         if (OnlyVersionInPath(c, "action")) return "versionInPath";
         if (item.Key.StartsWith(@"\Microsoft\Windows\", StringComparison.OrdinalIgnoreCase))

@@ -101,9 +101,12 @@ $share = Join-Path $env:SystemDrive '\trial'
 New-Item $share -ItemType Directory -Force | Out-Null
 icacls $share /grant "${user}:(OI)(CI)M" | Out-Null
 Copy-Item $Exe (Join-Path $share 'tool.exe')
+# Otherwise the other account would inherit the temporary folder of the administrator.
+New-Item "$share\temp" -ItemType Directory -Force | Out-Null
+$ownTemp = @{ TEMP = "$share\temp"; TMP = "$share\temp" }
 $credential = [pscredential]::new("$env:COMPUTERNAME\$user", $password)
 foreach ($n in 1, 2) {
-    $p = Start-Process (Join-Path $share 'tool.exe') -ArgumentList "snapshot --lang en --data-dir $share\data" -Credential $credential -LoadUserProfile `
+    $p = Start-Process (Join-Path $share 'tool.exe') -ArgumentList "snapshot --lang en --data-dir $share\data" -Credential $credential -LoadUserProfile -Environment $ownTemp `
         -WorkingDirectory $share -Wait -PassThru -RedirectStandardOutput "$share\out$n.txt" -RedirectStandardError "$share\err$n.txt"
     Get-Content "$share\out$n.txt", "$share\err$n.txt"
     Check ($p.ExitCode -eq 0) "standard user: snapshot $n works"
@@ -114,7 +117,7 @@ foreach ($s in $limited.sources) { Check ($s.status -in 'ok', 'partial') "standa
 $r = (& $Exe compare --json --data-dir "$share\data" | Out-String) | ConvertFrom-Json
 Check ($r.changes.Count -eq 0) 'standard user: two snapshots in a row show no change'
 
-$p = Start-Process (Join-Path $share 'tool.exe') -ArgumentList "history --lang en" -Credential $credential -LoadUserProfile `
+$p = Start-Process (Join-Path $share 'tool.exe') -ArgumentList "history --lang en" -Credential $credential -LoadUserProfile -Environment $ownTemp `
     -WorkingDirectory $share -Wait -PassThru -RedirectStandardOutput "$share\history.txt" -RedirectStandardError "$share\historyerr.txt"
 Get-Content "$share\history.txt", "$share\historyerr.txt"
 Check ($p.ExitCode -eq 0) 'standard user: the history works'

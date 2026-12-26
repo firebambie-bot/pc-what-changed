@@ -23,7 +23,7 @@ public sealed class Texts(string language)
     /// <summary>When a change happened, as precisely as it is known.</summary>
     public string Moment(When when)
     {
-        if (when.From == when.To) return Format("when.at", Date(when.From));
+        if (Date(when.From) == Date(when.To)) return Format("when.at", Date(when.From));
         var (from, to) = (when.From.ToLocalTime(), when.To.ToLocalTime());
         if (from.TimeOfDay == TimeSpan.Zero && to.DateTime == from.DateTime.AddDays(1)) return Format("when.day", from.ToString("d", Culture));
         return Format("when.between", Date(from), Date(to));

@@ -86,6 +86,8 @@ try {
     Start-Sleep -Milliseconds 500
     Save-Shot '2-result-fr'
 
+    (Find 'More').GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    Start-Sleep -Milliseconds 400
     Push 'Compare'; Wait-Idle
     Check ((Get-Texts) -match '2 changement|TrialWindowApp') 'two snapshots can be compared by hand'
 

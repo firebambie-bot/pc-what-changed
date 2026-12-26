@@ -9,7 +9,8 @@ public enum Level { CheckFirst, Possible, Unlikely }
 public enum Timing { Unknown, JustBefore, AfterProblem }
 
 /// <param name="Reason">Code of a text "reason.*" that explains the level in one sentence.</param>
-public sealed record RankedChange(Change Change, Level Level, string Reason, Timing Timing, When When);
+/// <param name="Raised">Only its date moved the change up, not its nature.</param>
+public sealed record RankedChange(Change Change, Level Level, string Reason, Timing Timing, When When, bool Raised = false);
 
 /// <summary>
 /// Sorts changes by how useful it is to check them first. These are fixed, written rules.
@@ -31,7 +32,7 @@ public static partial class Ranking
         "{f2e7dd72-6468-4e36-b6f1-6488f42c1b52}", // firmware
     ];
 
-    [GeneratedRegex(@"antivirus|anti-virus|internet security|total security|endpoint (?:security|protection)|firewall|\bvpn\b|driver (?:booster|updater|easy)|\b(?:pc|registry|system) (?:cleaner|optimizer|tuneup)|ccleaner|\b(?:avast|avg|avira|bitdefender|eset|kaspersky|mcafee|norton|malwarebytes|sophos)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"antivirus|anti-virus|internet security|total security|endpoint (?:security|protection)|firewall|vpn|driver (?:booster|updater|easy)|\b(?:pc|registry|system) (?:cleaner|optimizer|tuneup)|ccleaner|\b(?:avast|avg|avira|bitdefender|eset|kaspersky|mcafee|norton|malwarebytes|sophos)\b", RegexOptions.IgnoreCase)]
     private static partial Regex DeepSystemTools();
 
     [GeneratedRegex(@"visual c\+\+ .*(?:redistributable|runtime)|\.net (?:desktop )?(?:runtime|framework)|windows desktop runtime|asp\.net core|webview2|directx|openal|vulkan", RegexOptions.IgnoreCase)]
@@ -51,7 +52,7 @@ public static partial class Ranking
         if (change.Source == Sources.Disks) return new(change, level, reason, Timing.Unknown, when);
         if (start.IsBefore(when)) return new(change, Level.Unlikely, "afterProblem", Timing.AfterProblem, when);
         if (!start.IsJustAfter(when)) return new(change, level, reason, Timing.Unknown, when);
-        return new(change, level == Level.Possible ? Level.CheckFirst : level, reason, Timing.JustBefore, when);
+        return new(change, level == Level.Possible ? Level.CheckFirst : level, reason, Timing.JustBefore, when, Raised: level == Level.Possible);
     }
 
     private static (Level, string) Base(Change c)

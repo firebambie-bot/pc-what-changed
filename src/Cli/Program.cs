@@ -104,7 +104,7 @@ internal static class Program
         var deleted = store.Save(snapshot, keep);
         foreach (var source in snapshot.Sources)
         {
-            Console.WriteLine($"  {t["source." + source.Source],-24} {t["status." + JsonNamingPolicy.CamelCase.ConvertName(source.Status.ToString())],-14} {t.Format("snapshot.items", source.Items.Count),-14} {source.DurationMs / 1000.0:N1} s");
+            Console.WriteLine($"  {t["source." + source.Source],-24} {t["status." + JsonNamingPolicy.CamelCase.ConvertName(source.Status.ToString())],-14} {t.Format("snapshot.items", source.Items.Count),-14} {(source.DurationMs / 1000.0).ToString("N1", t.Culture)} s");
             if (source.Error is not null) Console.WriteLine($"      {source.Error}");
             if (source.Gaps.Count > 0)
                 Console.WriteLine("      " + t.Format("snapshot.gaps", source.Gaps.Count, string.Join(", ", source.Gaps.Take(3).Select(g => $"{g.KeyPrefix} [{g.Reason}]")) + (source.Gaps.Count > 3 ? "..." : "")));

@@ -98,6 +98,15 @@ public class ReportTests
     }
 
     [Fact]
+    public void History_names_the_device_of_a_driver()
+    {
+        var now = Make.Snapshot(Make.Day2, Make.Source(Sources.Drivers, Make.Item("device:x", "RTX 4060", ("company", "NVIDIA"), ("version", "2.0"))));
+        (string, string)[] data = [("DriverProvider", "NVIDIA"), ("DriverVersion", "2.0"), ("DriverName", "oem1.inf"), ("ClassGuid", "{4d36e968-e325-11ce-bfc1-08002be10318}")];
+        var r = Rebuild(now, Event("Microsoft-Windows-Kernel-PnP", 400, 1, data), Event("Microsoft-Windows-Kernel-PnP", 400, 2, data));
+        Assert.Equal(("RTX 4060", Level.CheckFirst), Assert.Single(r.Changes) is var c ? (c.Change.Name, c.Level) : default);
+    }
+
+    [Fact]
     public void History_says_what_is_missing()
     {
         var keys = Rebuild(Make.Snapshot(Make.Day2)).Missing.Select(n => n.Key);

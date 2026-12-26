@@ -60,7 +60,7 @@ public class RankingTests
         "microsoft driver" => Added(Sources.Drivers, $"device:{Display}|M|B", "B", ("kind", "device"), ("company", "Microsoft")),
         "new kernel driver" => Added(Sources.Drivers, "kernel:vgk", "vgk", ("kind", "kernel"), ("company", "Riot")),
         "program" => Added(Sources.Programs, "p", "PuTTY"),
-        "vpn" => Added(Sources.Programs, "p", "Example VPN 3"),
+        "vpn" => Added(Sources.Programs, "p", "SuperVPN 3"),
         "browser update" => Modified(Sources.Programs, "p", "Google Chrome", "version", "1", "2"),
         "browser installed" => Added(Sources.Programs, "p", "Google Chrome"),
         "runtime removed" => Removed(Sources.Programs, "p", "Microsoft Visual C++ 2015-2022 Redistributable (x64)"),
@@ -102,6 +102,21 @@ public class RankingTests
         var r = Ranking.Rank(Case("program"), On("2026-01-19"), Since("2026-01-20"));
         Assert.Equal((Level.CheckFirst, Timing.JustBefore), (r.Level, r.Timing));
         Assert.Equal(Level.CheckFirst, Ranking.Rank(Case("program"), On("2026-01-20"), Since("2026-01-20")).Level);
+    }
+
+    [Fact]
+    public void Only_the_day_before_moves_a_change_up() =>
+        Assert.Equal(Level.Possible, Ranking.Rank(Case("program"), On("2026-01-17"), Since("2026-01-20")).Level);
+
+    [Fact]
+    public void What_is_risky_by_nature_comes_before_what_only_has_the_right_date()
+    {
+        var problem = Since("2026-01-20");
+        var sorted = Report.Sort([
+            Ranking.Rank(Case("program"), On("2026-01-19"), problem),
+            Ranking.Rank(Case("bios"), On("2026-01-05"), problem),
+            Ranking.Rank(Case("gpu driver"), On("2026-01-19"), problem)]);
+        Assert.Equal(["GPU", "BIOS", "PuTTY"], sorted.Select(r => r.Change.Name));
     }
 
     [Fact]

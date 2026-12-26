@@ -46,11 +46,13 @@ public sealed record Report
         };
     }
 
-    public static IReadOnlyList<RankedChange> Sort(IEnumerable<RankedChange> changes)
+    public static IReadOnlyList<RankedChange> Sort(IEnumerable<RankedChange> changes, bool latestFirst = false)
     {
         var order = Sources.All.ToList();
         return changes.OrderBy(r => r.Level)
+            .ThenBy(r => r.Raised ? 1 : 0)
             .ThenBy(r => r.Timing == Timing.JustBefore ? 0 : 1)
+            .ThenByDescending(r => latestFirst ? r.When.To : default)
             .ThenBy(r => order.IndexOf(r.Change.Source))
             .ThenBy(r => r.Change.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();

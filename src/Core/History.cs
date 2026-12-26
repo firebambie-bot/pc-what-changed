@@ -33,7 +33,7 @@ public static partial class History
         Programs(now, from, events, found);
         Updates(now, from, found);
         Services(now, events, found);
-        Drivers(events, found);
+        Drivers(now, events, found);
 
         var context = new NoiseContext(now with { TakenAt = from, Sources = [] }, now, found.Select(f => f.Change).ToList());
         var hidden = new List<HiddenChange>();
@@ -52,7 +52,7 @@ public static partial class History
             Problem = problem,
             Machines = [now.Machine],
             ToolVersion = now.ToolVersion,
-            Changes = Report.Sort(ranked),
+            Changes = Report.Sort(ranked, latestFirst: true),
             Hidden = hidden,
             NotComparable = now.Sources
                 .Where(s => s.Source is Sources.Programs or Sources.Updates && s.Status != SourceStatus.Ok)
@@ -132,14 +132,17 @@ public static partial class History
     }
 
     // Windows logs a line each time it sets up a device, even with the driver it already had.
-    private static void Drivers(IReadOnlyList<LogEvent> events, List<(Change, When)> found)
+    private static void Drivers(Snapshot now, IReadOnlyList<LogEvent> events, List<(Change, When)> found)
     {
         foreach (var group in events.Where(e => e.Provider == "Microsoft-Windows-Kernel-PnP" && e.Id == 400
                      && e["DriverProvider"].Length > 0 && !e["DriverProvider"].StartsWith("Microsoft", StringComparison.OrdinalIgnoreCase))
                  .GroupBy(e => (Inf: e["DriverName"].ToLowerInvariant(), Version: e["DriverVersion"])))
         {
             var e = group.First();
-            var name = $"{e["DriverProvider"]} ({e["DriverName"]})";
+            // The log only knows the driver file. The devices that use it now have a readable name.
+            var devices = Items(now, Sources.Drivers).Where(i => i.Get("company") == e["DriverProvider"] && i.Get("version") == e["DriverVersion"])
+                .Select(i => i.Name).Distinct().Take(3).ToList();
+            var name = devices.Count > 0 ? string.Join(", ", devices) : $"{e["DriverProvider"]} ({e["DriverName"]})";
             found.Add((Added(Sources.Drivers, Made($"device:{e["ClassGuid"]}|{name}", name,
                 ("kind", "device"), ("version", e["DriverVersion"]), ("company", e["DriverProvider"]))), When.At(e.Time)));
         }

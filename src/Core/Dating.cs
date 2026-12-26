@@ -17,11 +17,17 @@ public readonly record struct ProblemStart(DateTimeOffset From, DateTimeOffset T
     /// <summary>The cause may come some days before the effect, for example when a restart was needed.</summary>
     public static readonly TimeSpan Margin = TimeSpan.FromDays(3);
 
+    /// <summary>
+    /// A change counts as "just before" when it dates from the day before, or from the snapshot around it.
+    /// A wider rule would move almost every change up and the ranking would say nothing any more.
+    /// </summary>
+    private static readonly TimeSpan DayBefore = TimeSpan.FromDays(1), BetweenTwoSnapshots = TimeSpan.FromDays(1);
+
     /// <summary>The change cannot explain the problem.</summary>
     public bool IsBefore(When change) => change.From >= To;
 
     public bool IsJustAfter(When change) =>
-        !IsBefore(change) && change.From >= From - Margin - TimeSpan.FromDays(1) && change.To <= To + TimeSpan.FromDays(1);
+        !IsBefore(change) && change.From >= From - DayBefore - BetweenTwoSnapshots && change.To <= To + BetweenTwoSnapshots;
 
     public static bool TryParse(string text, out ProblemStart start)
     {

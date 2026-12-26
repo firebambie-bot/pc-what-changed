@@ -8,12 +8,12 @@ internal static class ReportTexts
         ["level.checkFirst"] = ("À vérifier d'abord", "Check first"),
         ["level.possible"] = ("Possible", "Possible"),
         ["level.unlikely"] = ("Probablement sans rapport", "Probably unrelated"),
-        ["level.checkFirst.help"] = ("Ce type de changement provoque plus souvent des problèmes, ou il a eu lieu juste avant le vôtre.", "This kind of change causes problems more often, or it happened just before yours."),
+        ["level.checkFirst.help"] = ("Ce type de changement provoque plus souvent des problèmes, ou il a eu lieu à peu près quand le vôtre a commencé.", "This kind of change causes problems more often, or it happened around the time yours started."),
         ["level.possible.help"] = ("À regarder si la première liste n'explique rien.", "Look here if the first list explains nothing."),
         ["level.unlikely.help"] = ("Des changements courants, ou survenus après le début du problème.", "Common changes, or changes made after the problem started."),
 
         // Each reason is one sentence without its final point: a second half may follow.
-        ["reason.andJustBefore"] = (", et cela date des jours autour du début du problème", ", and it dates from the days around the start of the problem"),
+        ["reason.andJustBefore"] = (", et cela s'est passé juste avant le problème ou à son début", ", and it happened just before the problem or as it started"),
         ["reason.afterProblem"] = ("Ce changement est arrivé après le début du problème", "This change came after the problem started"),
         ["reason.programAdded"] = ("Un nouveau programme peut ajouter des éléments qui tournent en arrière-plan", "A new program can add things that run in the background"),
         ["reason.programRemoved"] = ("Un autre programme avait peut-être besoin de celui-ci", "Another program may have needed this one"),

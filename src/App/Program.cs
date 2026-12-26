@@ -13,6 +13,12 @@ internal static partial class Program
         CommandLine.Options options;
         try { options = CommandLine.Parse(args, Texts.For(null)); }
         catch (UserException) { return CommandLine.Main(args); }
+        if (options.Quiet)
+        {
+            HideOwnConsole();
+            Console.SetOut(TextWriter.Null);
+            Console.SetError(TextWriter.Null);
+        }
         if (options.Words.Count > 0) return CommandLine.Main(args);
 
         HideOwnConsole();

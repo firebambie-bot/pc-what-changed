@@ -141,6 +141,7 @@ $limited = Read-Snapshot "$share\data"
 Check (-not $limited.machine.elevated) 'standard user: really without administrator rights'
 foreach ($s in $limited.sources) { Check ($s.status -in 'ok', 'partial') "standard user: source $($s.source) was read ($($s.items.Count) items)" }
 $r = (& $Exe compare --json --data-dir "$share\data" | Out-String) | ConvertFrom-Json
+$r.changes | ForEach-Object { "NOTE  changed: $($_.change.source) $($_.change.kind) $($_.change.name) $($_.change.fields | ConvertTo-Json -Compress)" }
 Check ($r.changes.Count -eq 0) 'standard user: two snapshots in a row show no change'
 
 $p = Start-Process (Join-Path $share 'tool.exe') -ArgumentList "history --lang en" -Credential $credential -LoadUserProfile -Environment $ownTemp `

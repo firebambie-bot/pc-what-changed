@@ -5,6 +5,7 @@ using System.Text;
 using System.Windows.Input;
 using System.Windows.Markup;
 using Microsoft.Win32;
+using System.Windows.Threading;
 using PcWhatChanged.Core;
 
 namespace PcWhatChanged.App.Window;
@@ -63,7 +64,6 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         Export = Add(ExportAsync);
         Open = Add(OpenAsync);
         SwitchLanguage = Add(SwitchLanguageAsync);
-        SwitchDaily = Add(SwitchDailyAsync);
         _message = () => T["gui.welcome"];
         RefreshSnapshots();
         RefreshDaily();
@@ -80,7 +80,6 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     public Command Export { get; }
     public Command Open { get; }
     public Command SwitchLanguage { get; }
-    public Command SwitchDaily { get; }
 
     public DateTime Today => DateTime.Today;
     public DateTime? ProblemDate { get; set; } = DateTime.Today;
@@ -95,7 +94,13 @@ internal sealed class MainViewModel : INotifyPropertyChanged
 
     private DailyStatus? _daily;
     /// <summary>What Windows really has, never what was last clicked.</summary>
-    public bool DailyOn => _daily?.State == DailyState.On;
+    public bool DailyOn
+    {
+        get => _daily?.State == DailyState.On;
+        // A screen reader changes the value without a click, so the work starts from the value. It waits until the box has finished changing.
+        set => Dispatcher.CurrentDispatcher.BeginInvoke(() => SwitchDaily(value));
+    }
+    public bool Idle => !Busy;
     public string DailyText => _daily?.Describe(T) ?? "";
 
     public bool Busy { get; private set; }
@@ -145,19 +150,18 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    private Task SwitchDailyAsync()
+    private void SwitchDaily(bool on)
     {
         var daily = new DailyTask(_store, _keep, T);
         try
         {
-            if (DailyOn) daily.TurnOff();
-            else daily.TurnOn();
+            if (on) daily.TurnOn();
+            else daily.TurnOff();
             _message = null;
         }
         catch (Exception e) { _message = () => e is UserException ? e.Message : T.Format("gui.failed", e.Message); }
         RefreshDaily();
         Changed();
-        return Task.CompletedTask;
     }
 
     /// <summary>Runs long work away from the window, and turns any failure into a message.</summary>

@@ -17,6 +17,7 @@ internal static class CommandLine
         public string Directory { get; set; } = SnapshotStore.DefaultDirectory;
         public int Keep { get; set; } = SnapshotStore.DefaultKeep;
         public string? Out { get; set; }
+        public bool Quiet { get; set; }
         public bool Json { get; set; }
         public bool ShowHidden { get; set; }
         public bool Anonymous { get; set; }
@@ -60,6 +61,8 @@ internal static class CommandLine
                 case "--json": o.Json = true; break;
                 case "--show-hidden": o.ShowHidden = true; break;
                 case "--anonymous": o.Anonymous = true; break;
+                // For the daily task: nobody is there to read.
+                case "--quiet": o.Quiet = true; break;
                 case "--history": o.History = true; break;
                 case "--since":
                     o.Problem = ProblemStart.TryParse(Next(), out var start) ? start : throw new UserException(t.Format("error.date", args[i]));

@@ -23,7 +23,7 @@ internal sealed record DailyStatus(DailyState State, DateTimeOffset? LastRun, bo
 }
 
 /// <summary>Turns the daily snapshot on and off. This is the only class that changes anything in Windows.</summary>
-internal sealed class DailyTask(SnapshotStore store, int keep, Texts t)
+internal sealed partial class DailyTask(SnapshotStore store, int keep, Texts t)
 {
     private const int NotFound = unchecked((int)0x80070002);
 
@@ -55,14 +55,25 @@ internal sealed class DailyTask(SnapshotStore store, int keep, Texts t)
         return new(state, result == neverRun || last.Year < 2000 ? null : new DateTimeOffset(DateTime.SpecifyKind(last, DateTimeKind.Local)), result is not (0 or running));
     }
 
+    [LibraryImport("kernel32.dll", EntryPoint = "GetLongPathNameW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint GetLongPathName(string path, [Out] char[] result, uint size);
+
+    /// <summary>The same folder can also be written in a short form, such as C:\Users\RUNNER~1.</summary>
+    private static string LongPath(string path)
+    {
+        var result = new char[32768];
+        var length = GetLongPathName(path, result, (uint)result.Length);
+        return length > 0 && length < result.Length ? new string(result, 0, (int)length) : path;
+    }
+
     public void TurnOn()
     {
         var program = Environment.ProcessPath!;
         // Opened straight from a zip file, the program is in a folder that Windows will empty.
-        if (program.StartsWith(Path.GetFullPath(Path.GetTempPath()), StringComparison.OrdinalIgnoreCase))
+        if (LongPath(program).StartsWith(LongPath(Path.GetTempPath()), StringComparison.OrdinalIgnoreCase))
             throw new UserException(t["daily.temporaryFolder"]);
 
-        var arguments = "snapshot";
+        var arguments = "snapshot --quiet";
         if (store.Directory != SnapshotStore.DefaultDirectory) arguments += $" --data-dir \"{store.Directory}\"";
         if (keep != SnapshotStore.DefaultKeep) arguments += string.Create(CultureInfo.InvariantCulture, $" --keep {keep}");
         using var user = WindowsIdentity.GetCurrent();

@@ -32,7 +32,7 @@ function Get-Texts {
     $condition = [Windows.Automation.PropertyCondition]::new($UIA::ControlTypeProperty, [Windows.Automation.ControlType]::Text)
     ($script:window.FindAll($Descendants, $condition) | ForEach-Object { $_.Current.Name }) -join "`n"
 }
-function Selected($id) { ((Find $id).GetCurrentPattern([Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection() | ForEach-Object { $_.FindFirst($Descendants, [Windows.Automation.Condition]::TrueCondition).Current.Name }) -join '' }
+function Selected($id) { ((Find $id).GetCurrentPattern([Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection() | ForEach-Object { $_.Current.Name }) -join '' }
 function Push($id) { (Find $id).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Save-Shot($name) {
     if (-not $script:process -or $script:process.HasExited) { return }
@@ -105,12 +105,13 @@ try {
     (Find 'HideNames').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
     $file = Join-Path $shots 'window-export.html'
     Push 'Export'
-    # The dialog of Windows gives the same identifiers to several things, so the kind is checked too.
-    function Find-InDialog($id, $type) { $window.FindFirst($Descendants, [Windows.Automation.AndCondition]::new(
-        [Windows.Automation.PropertyCondition]::new($UIA::AutomationIdProperty, $id), [Windows.Automation.PropertyCondition]::new($UIA::ControlTypeProperty, $type))) }
-    $edit = Wait-For { Find-InDialog '1001' ([Windows.Automation.ControlType]::Edit) } 'save dialog' 30
-    $edit.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($file)
-    (Find-InDialog '1' ([Windows.Automation.ControlType]::Button)).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $dialogClass = [Windows.Automation.AndCondition]::new(
+        [Windows.Automation.PropertyCondition]::new($UIA::ClassNameProperty, '#32770'), [Windows.Automation.PropertyCondition]::new($UIA::ProcessIdProperty, $process.Id))
+    $dialog = Wait-For { $UIA::RootElement.FindFirst($Descendants, $dialogClass) } 'save dialog' 30
+    Start-Sleep -Seconds 2
+    [Native.Window]::SetForegroundWindow($dialog.Current.NativeWindowHandle) | Out-Null
+    Start-Sleep -Milliseconds 500
+    [Windows.Forms.SendKeys]::SendWait('^a' + $file + '{ENTER}')
     Wait-For { Test-Path $file } 'exported report' 20 | Out-Null
     Start-Sleep -Milliseconds 800
     $html = Get-Content $file -Raw

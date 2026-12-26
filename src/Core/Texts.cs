@@ -69,7 +69,7 @@ public sealed class Texts(string language)
 
     public static IReadOnlyDictionary<string, (string Fr, string En)> All { get; }
 
-    static Texts() => All = Common.Concat(ReportTexts.All).ToDictionary();
+    static Texts() => All = Common.Concat(ReportTexts.All).Concat(WindowTexts.All).ToDictionary();
 
     private static readonly Dictionary<string, (string Fr, string En)> Common = new()
     {
@@ -191,12 +191,13 @@ public sealed class Texts(string language)
             pc-what-changed : qu'est-ce qui a changé sur mon PC ?
             Lecture seule : cet outil ne modifie, ne désinstalle et ne répare rien.
 
+              (sans commande)             ouvrir la fenêtre
               snapshot                    prendre un relevé
               list                        afficher les relevés
               compare                     comparer les deux derniers relevés
               compare 3 1                 comparer deux relevés, par numéro ou identifiant
               history                     sans relevé antérieur : ce que Windows a gardé en mémoire
-              report                      prendre un relevé, puis créer un rapport HTML
+              report                      prendre un relevé, puis créer le rapport le plus complet possible
               report 3 1                  rapport HTML entre deux relevés existants
               report --history            rapport HTML à partir de l'historique de Windows
 
@@ -214,12 +215,13 @@ public sealed class Texts(string language)
             pc-what-changed: what changed on my PC?
             Read-only: this tool does not modify, uninstall or repair anything.
 
+              (no command)                open the window
               snapshot                    take a snapshot
               list                        show the snapshots
               compare                     compare the two latest snapshots
               compare 3 1                 compare two snapshots, by number or identifier
               history                     without an earlier snapshot: what Windows remembers
-              report                      take a snapshot, then create an HTML report
+              report                      take a snapshot, then create the fullest report possible
               report 3 1                  HTML report between two existing snapshots
               report --history            HTML report from Windows' own history
 

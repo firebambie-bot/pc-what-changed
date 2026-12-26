@@ -2,8 +2,16 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <RootNamespace>PcWhatChanged.Cli</RootNamespace>
+    <RootNamespace>PcWhatChanged.App</RootNamespace>
     <AssemblyName>pc-what-changed</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <StartupObject>PcWhatChanged.App.Program</StartupObject>
+    <!-- Keeps only the two languages of the tool. -->
+    <SatelliteResourceLanguages>en;fr</SatelliteResourceLanguages>
+    <!-- The Windows 11 look of WPF is still marked as experimental. -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>

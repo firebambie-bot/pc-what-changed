@@ -1,0 +1,168 @@
+<Window x:Class="PcWhatChanged.App.Window.MainWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding T[gui.title]}" Language="{Binding Culture}"
+        Width="960" Height="820" MinWidth="560" MinHeight="480"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource PageBack}">
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="Visible"/>
+    <Style x:Key="Text" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="Soft" TargetType="TextBlock" BasedOn="{StaticResource Text}">
+      <Setter Property="Foreground" Value="{DynamicResource SoftInk}"/>
+    </Style>
+    <!-- Colours of a level, for any text or box placed inside a LevelView. -->
+    <Style x:Key="LevelText" TargetType="TextBlock" BasedOn="{StaticResource Text}">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource CheckFirstInk}"/>
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Level}" Value="Possible"><Setter Property="Foreground" Value="{DynamicResource PossibleInk}"/></DataTrigger>
+        <DataTrigger Binding="{Binding Level}" Value="Unlikely"><Setter Property="Foreground" Value="{DynamicResource UnlikelyInk}"/></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="LevelBox" TargetType="Border">
+      <Setter Property="Background" Value="{DynamicResource CheckFirstBack}"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="16,10"/>
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Level}" Value="Possible"><Setter Property="Background" Value="{DynamicResource PossibleBack}"/></DataTrigger>
+        <DataTrigger Binding="{Binding Level}" Value="Unlikely"><Setter Property="Background" Value="{DynamicResource UnlikelyBack}"/></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <DataTemplate x:Key="Line">
+      <TextBlock Style="{StaticResource Text}" Text="{Binding Mode=OneTime}" Margin="0,3"/>
+    </DataTemplate>
+    <DataTemplate x:Key="RowLine">
+      <Grid Margin="0,3">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <TextBlock Style="{StaticResource Soft}" Text="{Binding Label, Mode=OneTime}" Margin="0,0,12,0"/>
+        <TextBlock Grid.Column="1" Style="{StaticResource Text}"><Run Text="{Binding Before, Mode=OneTime}"/><Run x:Name="Arrow" Text=" → "/><Run Text="{Binding After, Mode=OneTime}" FontWeight="SemiBold"/></TextBlock>
+      </Grid>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding HasBefore}" Value="False"><Setter TargetName="Arrow" Property="Text" Value=""/></DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+  </Window.Resources>
+
+  <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+
+    <Border Background="{DynamicResource CardBack}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="24,18">
+      <StackPanel>
+        <DockPanel>
+          <Button x:Name="LanguageButton" AutomationProperties.AutomationId="Language" DockPanel.Dock="Right" VerticalAlignment="Top"
+                  Content="{Binding T[gui.language]}" ToolTip="{Binding T[gui.language.help]}" Command="{Binding SwitchLanguage}"/>
+          <StackPanel>
+            <TextBlock Style="{StaticResource Text}" FontSize="24" FontWeight="SemiBold" Text="{Binding T[gui.title]}"/>
+            <TextBlock Style="{StaticResource Soft}" Text="{Binding T[gui.promise]}" Margin="0,2,0,0"/>
+          </StackPanel>
+        </DockPanel>
+
+        <WrapPanel Margin="0,16,0,0">
+          <TextBlock x:Name="WhenLabel" Style="{StaticResource Text}" VerticalAlignment="Center" Text="{Binding T[gui.when]}" Margin="0,0,10,0"/>
+          <DatePicker AutomationProperties.AutomationId="ProblemDate" AutomationProperties.LabeledBy="{Binding ElementName=WhenLabel}" Width="150"
+                      VerticalAlignment="Center" Language="{Binding Culture}" SelectedDate="{Binding ProblemDate}" DisplayDateEnd="{Binding Today, Mode=OneTime}"
+                      IsEnabled="{Binding DateKnown}" Margin="0,0,16,0"/>
+          <CheckBox AutomationProperties.AutomationId="DateUnknown" VerticalAlignment="Center" Content="{Binding T[gui.unknownDate]}" IsChecked="{Binding DateUnknown}" Margin="0,0,20,0"/>
+          <Button AutomationProperties.AutomationId="Search" IsDefault="True" Style="{DynamicResource AccentButtonStyle}" Padding="18,7"
+                  Content="{Binding T[gui.search]}" ToolTip="{Binding T[gui.search.help]}" Command="{Binding Search}"/>
+        </WrapPanel>
+
+        <Expander AutomationProperties.AutomationId="More" Header="{Binding T[gui.more]}" Margin="0,14,0,0">
+          <StackPanel Margin="0,6,0,0">
+            <WrapPanel>
+              <Button AutomationProperties.AutomationId="Snapshot" Content="{Binding T[gui.snapshot]}" Command="{Binding TakeSnapshot}" Margin="0,0,12,0"/>
+              <TextBlock AutomationProperties.AutomationId="Summary" Style="{StaticResource Text}" VerticalAlignment="Center" Text="{Binding SnapshotSummary}"/>
+            </WrapPanel>
+            <TextBlock Style="{StaticResource Soft}" Text="{Binding T[gui.snapshot.help]}" Margin="0,6,0,12"/>
+            <WrapPanel IsEnabled="{Binding CanCompare}">
+              <TextBlock x:Name="FromLabel" Style="{StaticResource Text}" VerticalAlignment="Center" Text="{Binding T[gui.from]}" Margin="0,0,8,0"/>
+              <ComboBox AutomationProperties.AutomationId="First" AutomationProperties.LabeledBy="{Binding ElementName=FromLabel}" MinWidth="200" ItemsSource="{Binding Snapshots}" SelectedItem="{Binding First}" Margin="0,0,16,0"/>
+              <TextBlock x:Name="ToLabel" Style="{StaticResource Text}" VerticalAlignment="Center" Text="{Binding T[gui.to]}" Margin="0,0,8,0"/>
+              <ComboBox AutomationProperties.AutomationId="Second" AutomationProperties.LabeledBy="{Binding ElementName=ToLabel}" MinWidth="200" ItemsSource="{Binding Snapshots}" SelectedItem="{Binding Second}" Margin="0,0,16,0"/>
+              <Button AutomationProperties.AutomationId="Compare" Content="{Binding T[gui.compare]}" Command="{Binding Compare}"/>
+            </WrapPanel>
+          </StackPanel>
+        </Expander>
+      </StackPanel>
+    </Border>
+
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,16" Focusable="False">
+      <StackPanel MaxWidth="900">
+        <WrapPanel>
+          <TextBlock AutomationProperties.AutomationId="Message" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Text}" VerticalAlignment="Center" Text="{Binding Message}" Margin="0,0,12,0"/>
+          <Button AutomationProperties.AutomationId="Open" Content="{Binding T[gui.open]}" Command="{Binding Open}" Visibility="{Binding HasExport, Converter={StaticResource Visible}}"/>
+        </WrapPanel>
+        <ProgressBar IsIndeterminate="{Binding Busy, Mode=OneWay}" Height="4" Margin="0,10,0,0" Visibility="{Binding Busy, Converter={StaticResource Visible}}"/>
+
+        <StackPanel DataContext="{Binding Result}" Visibility="{Binding DataContext.HasResult, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Visible}}">
+          <TextBlock AutomationProperties.AutomationId="Period" Style="{StaticResource Text}" FontSize="18" FontWeight="SemiBold" Text="{Binding Period, Mode=OneTime}" Margin="0,8,0,10"/>
+          <Border Background="{DynamicResource InfoBack}" CornerRadius="8" Padding="16,10" Margin="0,0,0,12" Visibility="{Binding HasNotice, Mode=OneTime, Converter={StaticResource Visible}}">
+            <TextBlock AutomationProperties.AutomationId="Notice" Style="{StaticResource Text}" Foreground="{DynamicResource InfoInk}" Text="{Binding Notice, Mode=OneTime}"/>
+          </Border>
+          <ItemsControl ItemsSource="{Binding Levels, Mode=OneTime}" Focusable="False" Margin="-5,0">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Style="{StaticResource LevelBox}" Margin="5,0">
+                  <StackPanel>
+                    <TextBlock Style="{StaticResource LevelText}" FontSize="26" Text="{Binding Count, Mode=OneTime}"/>
+                    <TextBlock Style="{StaticResource LevelText}" Text="{Binding Name, Mode=OneTime}"/>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Style="{StaticResource Text}" Text="{Binding Intro, Mode=OneTime}" Margin="0,12,0,12"/>
+          <WrapPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,0,6">
+            <Button AutomationProperties.AutomationId="Export" Content="{Binding T[gui.export]}" Command="{Binding Export}" Margin="0,0,16,0"/>
+            <CheckBox AutomationProperties.AutomationId="HideNames" VerticalAlignment="Center" Content="{Binding T[gui.hideNames]}" IsChecked="{Binding HideNames}"/>
+          </WrapPanel>
+
+          <ItemsControl ItemsSource="{Binding Levels, Mode=OneTime}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Expander IsExpanded="{Binding Open}" AutomationProperties.Name="{Binding Title, Mode=OneTime}" Margin="0,10,0,0">
+                  <Expander.Header><TextBlock Style="{StaticResource LevelText}" FontSize="17" Text="{Binding Title, Mode=OneTime}"/></Expander.Header>
+                  <StackPanel>
+                    <TextBlock Style="{StaticResource Soft}" Text="{Binding Help, Mode=OneTime}" Margin="0,0,0,6"/>
+                    <ItemsControl ItemsSource="{Binding Changes, Mode=OneTime}" Focusable="False">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border Background="{DynamicResource CardBack}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" Padding="16,12" Margin="0,4">
+                            <StackPanel>
+                              <TextBlock Style="{StaticResource Text}" FontSize="16" FontWeight="SemiBold" Text="{Binding Name, Mode=OneTime}"/>
+                              <TextBlock Style="{StaticResource Soft}" FontSize="13" Text="{Binding What, Mode=OneTime}"/>
+                              <TextBlock Style="{StaticResource Text}" Margin="0,6,0,6"><Run FontWeight="SemiBold" Text="{Binding DataContext.Result.Why, Mode=OneWay, RelativeSource={RelativeSource AncestorType=Window}}"/><Run Text=" "/><Run Text="{Binding Reason, Mode=OneTime}"/></TextBlock>
+                              <ItemsControl ItemsSource="{Binding Rows, Mode=OneTime}" ItemTemplate="{StaticResource RowLine}" Focusable="False"/>
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Expander>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <Expander Header="{Binding SignsTitle, Mode=OneTime}" IsExpanded="True" Margin="0,16,0,0" Visibility="{Binding HasSigns, Mode=OneTime, Converter={StaticResource Visible}}">
+            <StackPanel>
+              <TextBlock Style="{StaticResource Soft}" Text="{Binding SignsHelp, Mode=OneTime}" Margin="0,0,0,4"/>
+              <ItemsControl ItemsSource="{Binding Signs, Mode=OneTime}" ItemTemplate="{StaticResource Line}" Focusable="False"/>
+            </StackPanel>
+          </Expander>
+          <Expander Header="{Binding MissingTitle, Mode=OneTime}" IsExpanded="True" Visibility="{Binding HasMissing, Mode=OneTime, Converter={StaticResource Visible}}" Margin="0,10,0,0">
+            <ItemsControl ItemsSource="{Binding Missing, Mode=OneTime}" ItemTemplate="{StaticResource Line}" Focusable="False"/>
+          </Expander>
+          <Expander Header="{Binding HiddenTitle, Mode=OneTime}" Visibility="{Binding HasHidden, Mode=OneTime, Converter={StaticResource Visible}}" Margin="0,10,0,0">
+            <ItemsControl ItemsSource="{Binding Hidden, Mode=OneTime}" ItemTemplate="{StaticResource Line}" Focusable="False"/>
+          </Expander>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</Window>

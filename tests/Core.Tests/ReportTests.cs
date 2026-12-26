@@ -122,4 +122,17 @@ public class ReportTests
         var sign = Assert.Single(r.Signs);
         Assert.Equal(("appCrash", "game.exe", 2), (sign.Kind, sign.Detail, sign.Count));
     }
+
+    [Fact]
+    public void History_completes_a_comparison_without_repeating_it()
+    {
+        var first = Make.Snapshot(Make.Day1.AddDays(3), Make.Source(Sources.Programs, Make.Item("a", "Early", ("installDate", "20260111"))));
+        var now = Make.Snapshot(Make.Day2, Make.Source(Sources.Programs,
+            Make.Item("a", "Early", ("installDate", "20260111")), Make.Item("b", "Late", ("installDate", "20260114"))));
+        var combined = Report.Combine(Rebuild(now), Report.Compare(first, now, [], null));
+        Assert.Equal([("Early", true), ("Late", false)], combined.Changes.Select(c => (c.Change.Name, c.FromHistory)).Order());
+        Assert.Equal(Make.Day1, combined.From);
+        Assert.False(combined.FromHistory);
+        Assert.Contains(combined.Missing, n => n.Key == "missing.beforeFirst");
+    }
 }

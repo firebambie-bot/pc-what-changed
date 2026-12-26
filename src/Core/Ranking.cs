@@ -10,7 +10,11 @@ public enum Timing { Unknown, JustBefore, AfterProblem }
 
 /// <param name="Reason">Code of a text "reason.*" that explains the level in one sentence.</param>
 /// <param name="Raised">Only its date moved the change up, not its nature.</param>
-public sealed record RankedChange(Change Change, Level Level, string Reason, Timing Timing, When When, bool Raised = false);
+public sealed record RankedChange(Change Change, Level Level, string Reason, Timing Timing, When When, bool Raised = false)
+{
+    /// <summary>Found in Windows' own history instead of a comparison of two snapshots.</summary>
+    public bool FromHistory { get; init; }
+}
 
 /// <summary>
 /// Sorts changes by how useful it is to check them first. These are fixed, written rules.

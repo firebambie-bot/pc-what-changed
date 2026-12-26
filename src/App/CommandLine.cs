@@ -4,15 +4,13 @@ using System.Text.Json;
 using PcWhatChanged.Collect;
 using PcWhatChanged.Core;
 
-namespace PcWhatChanged.Cli;
+namespace PcWhatChanged.App;
 
-internal static class Program
+internal static class CommandLine
 {
     private const int Ok = 0, Usage = 1, Failure = 2;
 
-    private sealed class UsageException(string message) : Exception(message);
-
-    private sealed class Options
+    internal sealed class Options
     {
         public List<string> Words { get; } = [];
         public ProblemStart? Problem { get; set; }
@@ -23,18 +21,17 @@ internal static class Program
         public bool ShowHidden { get; set; }
         public bool Anonymous { get; set; }
         public bool History { get; set; }
+        public string? Language { get; set; }
     }
 
-    private static int Main(string[] args)
+    public static int Main(string[] args)
     {
-        Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-        var languageAt = Array.IndexOf(args, "--lang");
-        var t = Texts.For(languageAt >= 0 && languageAt + 1 < args.Length ? args[languageAt + 1] : null);
+        var t = Texts.For(LanguageIn(args));
         try
         {
             return Run(Parse(args, t), t);
         }
-        catch (UsageException e)
+        catch (UserException e)
         {
             Console.Error.WriteLine(e.Message);
             return Usage;
@@ -46,12 +43,18 @@ internal static class Program
         }
     }
 
-    private static Options Parse(string[] args, Texts t)
+    private static string? LanguageIn(string[] args)
+    {
+        var at = Array.IndexOf(args, "--lang");
+        return at >= 0 && at + 1 < args.Length ? args[at + 1] : null;
+    }
+
+    internal static Options Parse(string[] args, Texts t)
     {
         var o = new Options();
         for (var i = 0; i < args.Length; i++)
         {
-            string Next() => ++i < args.Length ? args[i] : throw new UsageException(t.Format("error.usage", args[^1]));
+            string Next() => ++i < args.Length ? args[i] : throw new UserException(t.Format("error.usage", args[^1]));
             switch (args[i])
             {
                 case "--json": o.Json = true; break;
@@ -59,17 +62,17 @@ internal static class Program
                 case "--anonymous": o.Anonymous = true; break;
                 case "--history": o.History = true; break;
                 case "--since":
-                    o.Problem = ProblemStart.TryParse(Next(), out var start) ? start : throw new UsageException(t.Format("error.date", args[i]));
+                    o.Problem = ProblemStart.TryParse(Next(), out var start) ? start : throw new UserException(t.Format("error.date", args[i]));
                     break;
                 case "--out": o.Out = Path.GetFullPath(Next()); break;
                 case "--data-dir": o.Directory = Path.GetFullPath(Next()); break;
-                case "--lang": Next(); break;
+                case "--lang": o.Language = Next(); break;
                 case "--keep":
-                    if (!int.TryParse(Next(), CultureInfo.InvariantCulture, out var keep) || keep < 2) throw new UsageException(t.Format("error.usage", $"--keep {args[i]}"));
+                    if (!int.TryParse(Next(), CultureInfo.InvariantCulture, out var keep) || keep < 2) throw new UserException(t.Format("error.usage", $"--keep {args[i]}"));
                     o.Keep = keep;
                     break;
                 case "-h" or "--help" or "/?": o.Words.Insert(0, "help"); break;
-                case ['-', ..]: throw new UsageException(t.Format("error.usage", args[i]));
+                case ['-', ..]: throw new UserException(t.Format("error.usage", args[i]));
                 default: o.Words.Add(args[i]); break;
             }
         }
@@ -78,30 +81,29 @@ internal static class Program
 
     private static int Run(Options o, Texts t)
     {
-        var store = new SnapshotStore(o.Directory);
+        var work = new Workflow(new SnapshotStore(o.Directory), o.Keep, t);
         switch (o.Words)
         {
             case [] or ["help", ..]: Console.WriteLine(t["help"]); return Ok;
-            case ["snapshot"]: Take(store, o.Keep, t); return Ok;
-            case ["list"]: return List(store, t);
-            case ["compare"]: return Print(FromSnapshots(store, null, null, o.Problem, t), o, t);
-            case ["compare", var a, var b]: return Print(FromSnapshots(store, a, b, o.Problem, t), o, t);
-            case ["history"]: return Print(FromHistory(SnapshotTaker.Take(store.NewId), o.Problem), o, t);
+            case ["snapshot"]: Take(work, t); return Ok;
+            case ["list"]: return List(work.Store, t);
+            case ["compare"]: return Print(work.CompareLatest(o.Problem), o, t);
+            case ["compare", var a, var b]: return Print(work.Compare(a, b, o.Problem), o, t);
+            case ["history"]: return Print(Workflow.History(SnapshotTaker.Take(work.Store.NewId), o.Problem), o, t);
             case ["report"]: return Save(o, t, () =>
             {
-                var now = Take(store, o.Keep, t);
-                return o.History || store.ListIds().Count < 2 ? FromHistory(now, o.Problem) : FromSnapshots(store, null, null, o.Problem, t);
+                var now = Take(work, t);
+                return o.History ? Workflow.History(now, o.Problem) : work.Diagnose(now, o.Problem);
             });
-            case ["report", var a, var b] when !o.History: return Save(o, t, () => FromSnapshots(store, a, b, o.Problem, t));
-            default: throw new UsageException(t.Format("error.usage", string.Join(' ', o.Words)));
+            case ["report", var a, var b] when !o.History: return Save(o, t, () => work.Compare(a, b, o.Problem));
+            default: throw new UserException(t.Format("error.usage", string.Join(' ', o.Words)));
         }
     }
 
-    private static Snapshot Take(SnapshotStore store, int keep, Texts t)
+    private static Snapshot Take(Workflow work, Texts t)
     {
         Console.WriteLine(t["snapshot.running"]);
-        var snapshot = SnapshotTaker.Take(store.NewId);
-        var deleted = store.Save(snapshot, keep);
+        var (snapshot, deleted) = work.TakeSnapshot();
         foreach (var source in snapshot.Sources)
         {
             Console.WriteLine($"  {t["source." + source.Source],-24} {t["status." + JsonNamingPolicy.CamelCase.ConvertName(source.Status.ToString())],-14} {t.Format("snapshot.items", source.Items.Count),-14} {(source.DurationMs / 1000.0).ToString("N1", t.Culture)} s");
@@ -111,7 +113,7 @@ internal static class Program
         }
         if (!snapshot.Machine.Elevated) Console.WriteLine(t["snapshot.notElevated"]);
         Console.WriteLine(t.Format("snapshot.done", snapshot.Id, snapshot.DurationMs / 1000.0));
-        if (deleted > 0) Console.WriteLine(t.Format("snapshot.deleted", deleted, keep));
+        if (deleted > 0) Console.WriteLine(t.Format("snapshot.deleted", deleted, work.Keep));
         return snapshot;
     }
 
@@ -123,64 +125,6 @@ internal static class Program
             Console.WriteLine($"{n,4}  {t.Date(SnapshotStore.TimeOf(id)),-20}  {id}");
         Console.WriteLine(t.Format("list.folder", store.Directory));
         return Ok;
-    }
-
-    private static Report FromHistory(Snapshot now, ProblemStart? problem)
-    {
-        var from = problem is { } p ? p.From - ProblemStart.Margin : now.TakenAt - History.DefaultPeriod;
-        var (events, logs) = HistoryReader.Read(from);
-        return History.Build(now, from, problem, events, logs);
-    }
-
-    private static Report FromSnapshots(SnapshotStore store, string? firstChoice, string? secondChoice, ProblemStart? problem, Texts t)
-    {
-        var ids = store.ListIds();
-        string first, second;
-        var missing = new List<Note>();
-        if (firstChoice is not null && secondChoice is not null)
-        {
-            (first, second) = (Find(ids, firstChoice, t), Find(ids, secondChoice, t));
-        }
-        else
-        {
-            if (ids.Count < 2) throw new UsageException(t.Format("compare.needTwo", ids.Count));
-            (first, second) = (ids[1], ids[0]);
-            if (problem is { } start)
-            {
-                var (id, quality) = store.FindBaseline(start);
-                first = id!;
-                if (first == second) throw new UsageException(t["compare.same"]);
-                if (quality != Baseline.Good)
-                    missing.Add(new Note(quality == Baseline.TooRecent ? "missing.tooRecent" : "missing.shortMargin", SnapshotStore.TimeOf(first)));
-            }
-        }
-
-        var before = Load(store, first, t);
-        var after = Load(store, second, t);
-        var (low, high) = string.CompareOrdinal(first, second) < 0 ? (first, second) : (second, first);
-        var between = new List<Snapshot>();
-        foreach (var id in ids.Where(id => string.CompareOrdinal(id, low) > 0 && string.CompareOrdinal(id, high) < 0))
-        {
-            // They only make dates more precise: a damaged one is not worth stopping for.
-            try { between.Add(store.Load(id)); }
-            catch (SnapshotFormatException) { }
-        }
-        return Report.Compare(before, after, between, problem, missing);
-    }
-
-    private static string Find(IReadOnlyList<string> ids, string text, Texts t)
-    {
-        if (int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n >= 1 && n <= ids.Count) return ids[n - 1];
-        return ids.FirstOrDefault(id => id.Equals(text, StringComparison.OrdinalIgnoreCase)) ?? throw new UsageException(t.Format("error.unknownSnapshot", text));
-    }
-
-    private static Snapshot Load(SnapshotStore store, string id, Texts t)
-    {
-        try { return store.Load(id); }
-        catch (SnapshotFormatException e)
-        {
-            throw new UsageException(e.Newer ? t.Format("error.newer", id) : t.Format("error.unreadable", id, e.Message));
-        }
     }
 
     private static int Print(Report report, Options o, Texts t)
@@ -195,7 +139,7 @@ internal static class Program
     {
         var path = o.Out ?? Path.GetFullPath($"pc-what-changed-{DateTime.Now:yyyy-MM-dd-HHmmss}.html");
         // Never replace a file of the user.
-        if (File.Exists(path)) throw new UsageException(t.Format("report.exists", path));
+        if (File.Exists(path)) throw new UserException(t.Format("report.exists", path));
         var report = build();
         if (o.Anonymous) report = Redactor.Apply(report);
         using (var file = new StreamWriter(new FileStream(path, FileMode.CreateNew), new UTF8Encoding(false)))
@@ -218,7 +162,7 @@ internal static class ReportPrinter
         foreach (var level in r.Changes.GroupBy(c => c.Level))
         {
             Title($"{t.LevelName(level.Key)} ({level.Count()})".ToUpper(t.Culture));
-            foreach (var ranked in level) PrintChange(ranked, r.FromHistory, t);
+            foreach (var ranked in level) PrintChange(ranked, t);
         }
         if (r.Signs.Count > 0)
         {
@@ -249,12 +193,12 @@ internal static class ReportPrinter
         Console.WriteLine(text);
     }
 
-    private static void PrintChange(RankedChange ranked, bool fromHistory, Texts t)
+    private static void PrintChange(RankedChange ranked, Texts t)
     {
         var change = ranked.Change;
         var sign = change.Kind switch { ChangeKind.Added => '+', ChangeKind.Removed => '-', _ => '~' };
         Console.WriteLine($"  {sign} {change.Name}");
-        Console.WriteLine($"      {t.Event(change, fromHistory)}, {t.Moment(ranked.When)}");
+        Console.WriteLine($"      {t.Event(change, ranked.FromHistory)}, {t.Moment(ranked.When)}");
         Console.WriteLine($"      {t.Reason(ranked)}");
         foreach (var f in change.Fields)
             Console.WriteLine($"        {t["field." + f.Field]} : {t.Value(f.Field, f.Before)} -> {t.Value(f.Field, f.After)}");

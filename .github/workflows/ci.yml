@@ -13,7 +13,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet test tests/Core.Tests -c Release
-      - run: dotnet publish src/Cli -c Release -o artifacts
+      - run: dotnet publish src/App -c Release -o artifacts
       - uses: actions/upload-artifact@v4
         with:
           name: pc-what-changed
@@ -36,6 +36,9 @@ jobs:
           path: artifacts
       - shell: pwsh
         run: tests/e2e/run.ps1 -Exe (Resolve-Path artifacts/pc-what-changed.exe)
+      - shell: pwsh
+        if: always()
+        run: tests/e2e/window.ps1 -Exe (Resolve-Path artifacts/pc-what-changed.exe)
       - uses: actions/upload-artifact@v4
         if: always()
         with:

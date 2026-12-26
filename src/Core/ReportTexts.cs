@@ -100,6 +100,9 @@ internal static class ReportTexts
         ["missing.never"] = (
             "Windows ne garde pas la trace de tout. Ici manquent : les applications ajoutées au démarrage, les tâches planifiées, les réglages réseau, l'espace disque, le matériel, les anciennes versions et une partie des désinstallations.",
             "Windows does not keep track of everything. Missing here: applications added to startup, scheduled tasks, network settings, disk space, hardware, previous versions and some of the uninstallations."),
+        ["missing.beforeFirst"] = (
+            "Le premier relevé utilisable date du {0}. Avant cette date, ce rapport s'appuie sur l'historique de Windows, qui est incomplet.",
+            "The first usable snapshot is from {0}. Before that date, this report relies on Windows' own history, which is incomplete."),
         ["missing.undatedPrograms"] = ("{0} programme(s) installé(s) n'ont pas de date : ils ne peuvent pas apparaître ici.", "{0} installed program(s) have no date: they cannot appear here."),
         ["missing.logUnreadable"] = ("Le journal « {0} » n'a pas pu être lu ({1}).", "The \"{0}\" log could not be read ({1})."),
         ["missing.logEmpty"] = ("Le journal « {0} » est vide.", "The \"{0}\" log is empty."),

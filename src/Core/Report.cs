@@ -46,6 +46,24 @@ public sealed record Report
         };
     }
 
+    /// <summary>
+    /// Joins what Windows remembers from before the first usable snapshot with the comparison made since then.
+    /// </summary>
+    public static Report Combine(Report history, Report comparison)
+    {
+        static string Name(Change c) => c.Source + "|" + Comparer.SimpleName(c.Name);
+        var known = comparison.Changes.Select(c => Name(c.Change)).ToHashSet();
+        var older = history.Changes.Where(c => c.When.From < comparison.From && !known.Contains(Name(c.Change)));
+        return comparison with
+        {
+            From = history.From,
+            Changes = Sort(older.Concat(comparison.Changes)),
+            Hidden = [.. history.Hidden.Where(h => Dating.OwnDate(h.Change) is not { } when || when.From < comparison.From), .. comparison.Hidden],
+            Missing = [new Note("missing.beforeFirst", comparison.From), .. history.Missing],
+            Signs = history.Signs,
+        };
+    }
+
     public static IReadOnlyList<RankedChange> Sort(IEnumerable<RankedChange> changes, bool latestFirst = false)
     {
         var order = Sources.All.ToList();

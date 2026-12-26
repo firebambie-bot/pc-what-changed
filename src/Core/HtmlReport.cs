@@ -133,7 +133,7 @@ public static class HtmlReport
         void WriteChange(RankedChange ranked)
         {
             var change = ranked.Change;
-            Line($"<article class=\"change\"><h3>{E(change.Name)}</h3><p class=\"what\">{E(t.Event(change, r.FromHistory))}, {E(t.Moment(ranked.When))}</p>");
+            Line($"<article class=\"change\"><h3>{E(change.Name)}</h3><p class=\"what\">{E(t.Event(change, ranked.FromHistory))}, {E(t.Moment(ranked.When))}</p>");
             Line($"<p class=\"why\"><span class=\"tag\">{E(t["report.why"])}</span> {E(t.Reason(ranked))}</p>");
             if (change.Kind == ChangeKind.Modified)
             {

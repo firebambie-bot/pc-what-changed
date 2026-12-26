@@ -41,7 +41,7 @@ public static partial class History
         foreach (var (change, when) in found)
         {
             if (NoiseRules.ReasonToHide(change, context) is { } reason) hidden.Add(new(change, reason));
-            else ranked.Add(Ranking.Rank(change, when, problem));
+            else ranked.Add(Ranking.Rank(change, when, problem) with { FromHistory = true });
         }
 
         return new Report

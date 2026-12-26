@@ -1,0 +1,78 @@
+<#
+  Full trial on a real Windows machine: takes snapshots, installs a small program, adds a startup app.
+  It CHANGES the machine, so it only runs on a disposable one (GitHub Actions) unless -IUnderstand is given.
+#>
+param([Parameter(Mandatory)][string]$Exe, [switch]$IUnderstand)
+$ErrorActionPreference = 'Stop'
+if (-not $env:GITHUB_ACTIONS -and -not $IUnderstand) { throw 'This script installs software. Run it on a disposable machine.' }
+
+$data = Join-Path $env:RUNNER_TEMP ("data-" + [guid]::NewGuid().ToString('N'))
+function Tool { & $Exe @args --data-dir $data --lang en; if ($LASTEXITCODE -ne 0) { throw "exit code $LASTEXITCODE" } }
+function Compared { (& $Exe compare --json --data-dir $data | Out-String) | ConvertFrom-Json }
+function Check($ok, $what) { if ($ok) { "PASS  $what" } else { $script:failed = $true; "FAIL  $what" } }
+function Read-Snapshot($folder) {
+    $file = Get-ChildItem $folder -Filter 'snapshot-*.json.gz' | Sort-Object Name | Select-Object -Last 1
+    $reader = [IO.StreamReader]::new([IO.Compression.GZipStream]::new([IO.File]::OpenRead($file.FullName), [IO.Compression.CompressionMode]::Decompress))
+    try { $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+}
+
+$os = Get-CimInstance Win32_OperatingSystem
+"$($os.Caption) $($os.Version) $env:PROCESSOR_ARCHITECTURE, exe $([math]::Round((Get-Item $Exe).Length / 1MB, 1)) MB"
+
+'--- Two snapshots in a row'
+Tool snapshot; Tool snapshot
+Tool compare --show-hidden
+$first = Read-Snapshot $data
+$r = Compared
+Check ($r.changes.Count -eq 0) 'two snapshots in a row show no change'
+Check ($first.durationMs -lt 30000) "a snapshot takes less than 30 s ($($first.durationMs) ms)"
+foreach ($s in $first.sources) {
+    Check ($s.status -in 'ok', 'partial') "source $($s.source) was read ($($s.items.Count) items, $($s.durationMs) ms)"
+}
+foreach ($name in 'programs', 'drivers', 'services', 'tasks', 'disks', 'network', 'hardware', 'updates') {
+    Check (($first.sources | Where-Object source -eq $name).items.Count -gt 0) "source $name is not empty"
+}
+
+'--- Install PuTTY and add a startup app that has a password in its command line'
+$msi = Join-Path $env:RUNNER_TEMP 'putty.msi'
+Invoke-WebRequest 'https://the.earth.li/~sgtatham/putty/0.83/w64/putty-64bit-0.83-installer.msi' -OutFile $msi
+$p = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn" -Wait -PassThru
+if ($p.ExitCode -ne 0) { throw "msiexec $($p.ExitCode)" }
+Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' 'TrialStartupApp' 'notepad.exe --password hunter2'
+$service = 'Spooler'
+$mode = (Get-Service $service).StartType
+Set-Service $service -StartupType $(if ($mode -eq 'Disabled') { 'Manual' } else { 'Disabled' })
+schtasks /create /tn TrialTask /tr notepad.exe /sc daily /st 03:00 /f | Out-Null
+
+Tool snapshot; Tool compare --show-hidden
+& $Exe compare --data-dir $data --lang fr
+$r = Compared
+Check ($r.changes | Where-Object { $_.source -eq 'programs' -and $_.kind -eq 'added' -and $_.name -like 'PuTTY*' }) 'the installed program appears'
+Check ($r.changes | Where-Object { $_.source -eq 'startup' -and $_.kind -eq 'added' -and $_.name -eq 'TrialStartupApp' }) 'the startup app appears'
+Check ($r.changes | Where-Object { $_.source -eq 'services' -and $_.kind -eq 'modified' -and $_.after.key -eq $service }) 'the changed service appears'
+Check ($r.changes | Where-Object { $_.source -eq 'tasks' -and $_.kind -eq 'added' -and $_.name -eq 'TrialTask' }) 'the scheduled task appears'
+Check ($r.changes.Count -eq 4) "nothing else appears ($($r.changes.Count) changes)"
+Check (-not ((Read-Snapshot $data | ConvertTo-Json -Depth 20) -match 'hunter2')) 'the password is not stored'
+
+'--- Same thing as a standard user'
+$user = 'trialuser'
+$password = ConvertTo-SecureString ('Aa1!' + [guid]::NewGuid().ToString('N').Substring(0, 12)) -AsPlainText -Force
+New-LocalUser $user -Password $password | Out-Null
+$share = Join-Path $env:SystemDrive '\trial'
+New-Item $share -ItemType Directory -Force | Out-Null
+icacls $share /grant "${user}:(OI)(CI)M" | Out-Null
+Copy-Item $Exe (Join-Path $share 'tool.exe')
+$credential = [pscredential]::new("$env:COMPUTERNAME\$user", $password)
+foreach ($n in 1, 2) {
+    $p = Start-Process (Join-Path $share 'tool.exe') -ArgumentList "snapshot --lang en --data-dir $share\data" -Credential $credential -LoadUserProfile `
+        -WorkingDirectory $share -Wait -PassThru -RedirectStandardOutput "$share\out$n.txt" -RedirectStandardError "$share\err$n.txt"
+    Get-Content "$share\out$n.txt", "$share\err$n.txt"
+    Check ($p.ExitCode -eq 0) "standard user: snapshot $n works"
+}
+$limited = Read-Snapshot "$share\data"
+Check (-not $limited.machine.elevated) 'standard user: really without administrator rights'
+foreach ($s in $limited.sources) { Check ($s.status -in 'ok', 'partial') "standard user: source $($s.source) was read ($($s.items.Count) items)" }
+$r = (& $Exe compare --json --data-dir "$share\data" | Out-String) | ConvertFrom-Json
+Check ($r.changes.Count -eq 0) 'standard user: two snapshots in a row show no change'
+
+if ($failed) { exit 1 }

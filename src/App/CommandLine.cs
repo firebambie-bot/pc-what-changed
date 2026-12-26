@@ -88,7 +88,7 @@ internal static class CommandLine
         switch (o.Words)
         {
             case [] or ["help", ..]: Console.WriteLine(t["help"]); return Ok;
-            case ["snapshot"]: Take(work, t); return Ok;
+            case ["snapshot"]: Take(work, t, o.Quiet ? SnapshotTaker.UnattendedTimeout : null); return Ok;
             case ["list"]: return List(work.Store, t);
             case ["compare"]: return Print(work.CompareLatest(o.Problem), o, t);
             case ["compare", var a, var b]: return Print(work.Compare(a, b, o.Problem), o, t);
@@ -109,10 +109,10 @@ internal static class CommandLine
         }
     }
 
-    private static Snapshot Take(Workflow work, Texts t)
+    private static Snapshot Take(Workflow work, Texts t, TimeSpan? sourceTimeout = null)
     {
         Console.WriteLine(t["snapshot.running"]);
-        var (snapshot, deleted) = work.TakeSnapshot();
+        var (snapshot, deleted) = work.TakeSnapshot(sourceTimeout);
         foreach (var source in snapshot.Sources)
         {
             Console.WriteLine($"  {t["source." + source.Source],-24} {t["status." + JsonNamingPolicy.CamelCase.ConvertName(source.Status.ToString())],-14} {t.Format("snapshot.items", source.Items.Count),-14} {(source.DurationMs / 1000.0).ToString("N1", t.Culture)} s");

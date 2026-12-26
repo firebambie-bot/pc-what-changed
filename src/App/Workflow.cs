@@ -13,9 +13,9 @@ internal sealed class Workflow(SnapshotStore store, int keep, Texts t)
     public SnapshotStore Store { get; } = store;
     public int Keep { get; } = keep;
 
-    public (Snapshot Snapshot, int Deleted) TakeSnapshot()
+    public (Snapshot Snapshot, int Deleted) TakeSnapshot(TimeSpan? sourceTimeout = null)
     {
-        var snapshot = SnapshotTaker.Take(Store.NewId);
+        var snapshot = SnapshotTaker.Take(Store.NewId, sourceTimeout);
         return (snapshot, Store.Save(snapshot, Keep));
     }
 

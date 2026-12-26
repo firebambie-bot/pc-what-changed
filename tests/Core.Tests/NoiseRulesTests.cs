@@ -76,6 +76,13 @@ public class NoiseRulesTests
         Hidden("selfManaged", Make.Compare(Sources.Tasks, [], [Make.Item(@"\Microsoft\Windows\UpdateOrchestrator\Reboot", "Reboot")]));
 
     [Fact]
+    public void The_print_cleanup_task_that_windows_turns_off_is_hidden()
+    {
+        const string cleanup = @"\Microsoft\Windows\Printing\PrintJobCleanupTask";
+        Hidden("selfManaged", Make.Compare(Sources.Tasks, [Make.Item(cleanup, "x", ("enabled", "true"))], [Make.Item(cleanup, "x", ("enabled", "false"))]));
+    }
+
+    [Fact]
     public void A_disabled_windows_task_is_shown() => Shown(Make.Compare(Sources.Tasks,
         [Make.Item(@"\Microsoft\Windows\Defrag\ScheduledDefrag", "ScheduledDefrag", ("enabled", "true"))],
         [Make.Item(@"\Microsoft\Windows\Defrag\ScheduledDefrag", "ScheduledDefrag", ("enabled", "false"))]));

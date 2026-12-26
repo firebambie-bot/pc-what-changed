@@ -10,7 +10,7 @@ internal static class ServiceCollector
     public static void Read(Reading reading)
     {
         using var root = Registry64.Machine.OpenSubKey(Root) ?? throw new InvalidOperationException(Root);
-        root.EachSubKey(reading, id => id, (id, key) =>
+        root.EachSubKeyInParallel(reading, id => id, (id, key) =>
         {
             if (key.GetValue("Type") is not int type) return;
             const int ownOrSharedProcess = 0x30, perUserInstance = 0x80;
@@ -70,7 +70,7 @@ internal static class DriverCollector
     private static void KernelDrivers(Reading reading)
     {
         using var root = Registry64.Machine.OpenSubKey(ServiceCollector.Root) ?? throw new InvalidOperationException(ServiceCollector.Root);
-        root.EachSubKey(reading, id => "kernel:" + id, (id, key) =>
+        root.EachSubKeyInParallel(reading, id => "kernel:" + id, (id, key) =>
         {
             if (key.GetValue("Type") is not int type || (type & 0x0B) == 0) return;
             var path = key.Text("ImagePath");

@@ -19,14 +19,14 @@ public sealed class Reading
         var values = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var (prop, value) in props)
             if (!string.IsNullOrWhiteSpace(value)) values[prop] = value.Trim();
-        Items.Add(new Item(key, name.Trim(), values));
+        lock (Items) Items.Add(new Item(key, name.Trim(), values));
     }
 
     /// <summary>Runs one part of a collector. If it fails, only the items under this key prefix are unknown.</summary>
     public void Part(string keyPrefix, Action read)
     {
         try { read(); }
-        catch (Exception e) { Gaps.Add(new Gap(keyPrefix, SnapshotTaker.Describe(e))); }
+        catch (Exception e) { lock (Gaps) Gaps.Add(new Gap(keyPrefix, SnapshotTaker.Describe(e))); }
     }
 }
 
@@ -52,7 +52,10 @@ public static class SnapshotTaker
     public static string ToolVersion =>
         typeof(SnapshotTaker).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?";
 
-    public static Snapshot Take(Func<DateTimeOffset, string> newId)
+    /// <summary>The daily task can run right after the PC starts, when everything is slow, and nobody waits for it.</summary>
+    public static readonly TimeSpan UnattendedTimeout = TimeSpan.FromMinutes(2);
+
+    public static Snapshot Take(Func<DateTimeOffset, string> newId, TimeSpan? sourceTimeout = null)
     {
         var at = DateTimeOffset.Now;
         var clock = Stopwatch.StartNew();
@@ -61,7 +64,7 @@ public static class SnapshotTaker
         var results = new List<SourceResult>();
         foreach (var (source, task) in runs)
         {
-            var left = SourceTimeout - clock.Elapsed;
+            var left = (sourceTimeout ?? SourceTimeout) - clock.Elapsed;
             results.Add(task.Wait(left > TimeSpan.Zero ? left : TimeSpan.Zero)
                 ? task.Result
                 : new SourceResult { Source = source, Status = SourceStatus.TimedOut, DurationMs = clock.ElapsedMilliseconds });
@@ -174,6 +177,14 @@ internal static partial class Registry64
             });
         }
     }
+
+    /// <summary>For keys that lead to one file each: right after the PC starts, reading hundreds of files one by one is slow.</summary>
+    public static void EachSubKeyInParallel(this RegistryKey key, Reading reading, Func<string, string> gapKey, Action<string, RegistryKey> visit) =>
+        Parallel.ForEach(key.GetSubKeyNames(), new ParallelOptions { MaxDegreeOfParallelism = 8 }, name => reading.Part(gapKey(name), () =>
+        {
+            using var sub = key.OpenSubKey(name);
+            if (sub is not null) visit(name, sub);
+        }));
 
     [LibraryImport("shlwapi.dll", EntryPoint = "SHLoadIndirectString", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int LoadIndirectString(string source, [Out] char[] buffer, int size, IntPtr reserved);

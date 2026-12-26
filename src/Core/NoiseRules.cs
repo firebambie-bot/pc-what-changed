@@ -57,6 +57,8 @@ public static class NoiseRules
         @"\Microsoft\Windows\Flighting\",
         @"\Microsoft\Windows\InstallService\",
         @"\Microsoft\Windows\SoftwareProtectionPlatform\",
+        // Windows turns this one off by itself once it has nothing left to clean.
+        @"\Microsoft\Windows\Printing\PrintJobCleanupTask",
     ];
 
     // Shared libraries that the Store updates for other apps.

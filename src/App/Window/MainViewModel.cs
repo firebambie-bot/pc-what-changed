@@ -74,8 +74,9 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     public bool DateKnown => !DateUnknown;
 
     public IReadOnlyList<SnapshotChoice> Snapshots { get; private set; } = [];
-    public SnapshotChoice? First { get; set; }
-    public SnapshotChoice? Second { get; set; }
+    // The lists clear their choice when their content is replaced: that is not a choice of the user.
+    public SnapshotChoice? First { get; set { if (value is not null) field = value; } }
+    public SnapshotChoice? Second { get; set { if (value is not null) field = value; } }
     public bool CanCompare => Snapshots.Count >= 2;
     public string SnapshotSummary => Snapshots.Count == 0 ? T["gui.noSnapshot"] : T.Format("gui.snapshots", Snapshots.Count, Snapshots[0].Text);
 
@@ -95,13 +96,23 @@ internal sealed class MainViewModel : INotifyPropertyChanged
 
     private void Changed(string? property = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
 
+    private void AllChanged()
+    {
+        Changed();
+        // Once more, now that the lists hold their new content.
+        Changed(nameof(First));
+        Changed(nameof(Second));
+    }
+
     private void RefreshSnapshots()
     {
-        var (first, second) = (First?.Id, Second?.Id);
+        var (first, second, latest) = (First?.Id, Second?.Id, Snapshots.FirstOrDefault()?.Id);
         try { Snapshots = _store.ListIds().Select(id => new SnapshotChoice(id, SnapshotStore.TimeOf(id).ToLocalTime().ToString("G", T.Culture))).ToList(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _message = () => T.Format("error.save", e.Message); }
-        First = Snapshots.FirstOrDefault(s => s.Id == first) ?? Snapshots.ElementAtOrDefault(1);
-        Second = Snapshots.FirstOrDefault(s => s.Id == second) ?? Snapshots.ElementAtOrDefault(0);
+        // A new snapshot brings the lists back to the two latest ones.
+        var keep = latest is not null && latest == Snapshots.FirstOrDefault()?.Id;
+        First = (keep ? Snapshots.FirstOrDefault(s => s.Id == first) : null) ?? Snapshots.ElementAtOrDefault(1);
+        Second = (keep ? Snapshots.FirstOrDefault(s => s.Id == second) : null) ?? Snapshots.ElementAtOrDefault(0);
     }
 
     /// <summary>Runs long work away from the window, and turns any failure into a message.</summary>
@@ -111,7 +122,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         _exported = null;
         _message = () => T[message];
         _commands.ForEach(c => c.Enabled = false);
-        Changed();
+        AllChanged();
         try
         {
             var workflow = new Workflow(_store, _keep, T);
@@ -126,7 +137,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
             Busy = false;
             _commands.ForEach(c => c.Enabled = true);
             RefreshSnapshots();
-            Changed();
+            AllChanged();
         }
     }
 
@@ -202,7 +213,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         {
             _message = () => T.Format("gui.failed", e.Message);
         }
-        Changed();
+        AllChanged();
         return Task.CompletedTask;
     }
 
@@ -226,7 +237,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         _settings.SaveLanguage(T.Language);
         RefreshSnapshots();
         if (_report is not null) Result = new ResultView(_report, T);
-        Changed();
+        AllChanged();
         return Task.CompletedTask;
     }
 }

@@ -32,6 +32,7 @@ function Get-Texts {
     $condition = [Windows.Automation.PropertyCondition]::new($UIA::ControlTypeProperty, [Windows.Automation.ControlType]::Text)
     ($script:window.FindAll($Descendants, $condition) | ForEach-Object { $_.Current.Name }) -join "`n"
 }
+function Selected($id) { ((Find $id).GetCurrentPattern([Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection() | ForEach-Object { $_.Current.Name }) -join '' }
 function Push($id) { (Find $id).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Save-Shot($name) {
     if (-not $script:process -or $script:process.HasExited) { return }
@@ -89,21 +90,25 @@ try {
     (Find 'More').GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
     Start-Sleep -Milliseconds 400
     Push 'Compare'; Wait-Idle
-    Check ((Get-Texts) -match '2 changement|TrialWindowApp') 'two snapshots can be compared by hand'
+    $texts = Get-Texts
+    Check ((Find 'Message').Current.Name -eq '') "the comparison by hand gives no error ($((Find 'Message').Current.Name))"
+    Check ($texts -match 'TrialWindowApp' -and $texts -notmatch 'Le premier relevé utilisable') 'two snapshots can be compared by hand'
+    Check ((Selected 'First') -and (Selected 'Second') -and (Selected 'First') -ne (Selected 'Second')) "the two lists show two snapshots ($(Selected 'First') / $(Selected 'Second'))"
 
     Push 'Language'; Start-Sleep -Milliseconds 800
     $process.Refresh()
     Check ($process.MainWindowTitle -eq 'What changed on this PC?') 'the language can be switched'
+    Check ((Selected 'First') -and (Selected 'Second') -and (Selected 'First') -ne (Selected 'Second')) 'the two lists keep their choice'
     Check ((Get-Texts) -match 'Why here' -and (Get-Texts) -notmatch 'Pourquoi ici') 'the results follow the language'
     Save-Shot '3-result-en'
 
-    # The dialog blocks the call that opened it, so the button is pushed from another thread.
     (Find 'HideNames').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
     $file = Join-Path $shots 'window-export.html'
-    (Find 'Export').SetFocus()
-    [Windows.Forms.SendKeys]::SendWait(' ')
-    Start-Sleep -Seconds 3
-    [Windows.Forms.SendKeys]::SendWait($file + '{ENTER}')
+    Push 'Export'
+    $fileNameBox = '1001'; $saveButton = '1'
+    $edit = Wait-For { $box = Find $fileNameBox; if ($box -and $box.Current.IsEnabled) { $box } } 'save dialog' 30
+    $edit.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($file)
+    Push $saveButton
     Wait-For { Test-Path $file } 'exported report' 20 | Out-Null
     Start-Sleep -Milliseconds 800
     $html = Get-Content $file -Raw

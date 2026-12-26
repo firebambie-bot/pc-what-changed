@@ -20,12 +20,13 @@ $os = Get-CimInstance Win32_OperatingSystem
 "$($os.Caption) $($os.Version) $env:PROCESSOR_ARCHITECTURE, exe $([math]::Round((Get-Item $Exe).Length / 1MB, 1)) MB"
 
 '--- Two snapshots in a row'
-Tool snapshot; Tool snapshot
-Tool compare --show-hidden
+Tool snapshot
 $first = Read-Snapshot $data
+Tool snapshot
+Tool compare --show-hidden
 $r = Compared
 Check ($r.changes.Count -eq 0) 'two snapshots in a row show no change'
-Check ($first.durationMs -lt 30000) "a snapshot takes less than 30 s ($($first.durationMs) ms)"
+Check ($first.durationMs -lt 30000) "the first snapshot, the slowest, takes less than 30 s ($($first.durationMs) ms)"
 foreach ($s in $first.sources) {
     Check ($s.status -in 'ok', 'partial') "source $($s.source) was read ($($s.items.Count) items, $($s.durationMs) ms)"
 }
@@ -38,7 +39,9 @@ $msi = Join-Path $env:RUNNER_TEMP 'putty.msi'
 Invoke-WebRequest 'https://the.earth.li/~sgtatham/putty/0.83/w64/putty-64bit-0.83-installer.msi' -OutFile $msi
 $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn" -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "msiexec $($p.ExitCode)" }
-Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' 'TrialStartupApp' 'notepad.exe --password hunter2'
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
+Set-ItemProperty $run 'TrialStartupApp' 'notepad.exe --password hunter2'
 $service = 'Spooler'
 $mode = (Get-Service $service).StartType
 Set-Service $service -StartupType $(if ($mode -eq 'Disabled') { 'Manual' } else { 'Disabled' })
@@ -53,6 +56,16 @@ Check ($r.changes | Where-Object { $_.source -eq 'services' -and $_.kind -eq 'mo
 Check ($r.changes | Where-Object { $_.source -eq 'tasks' -and $_.kind -eq 'added' -and $_.name -eq 'TrialTask' }) 'the scheduled task appears'
 Check ($r.changes.Count -eq 4) "nothing else appears ($($r.changes.Count) changes)"
 Check (-not ((Read-Snapshot $data | ConvertTo-Json -Depth 20) -match 'hunter2')) 'the password is not stored'
+
+'--- Undo everything: the PC is back to its first state'
+Start-Process msiexec -ArgumentList "/x `"$msi`" /qn" -Wait
+Remove-ItemProperty $run 'TrialStartupApp'
+Set-Service $service -StartupType $mode
+schtasks /delete /tn TrialTask /f | Out-Null
+Tool snapshot; Tool compare
+Check (@((Compared).changes | Where-Object kind -eq 'removed').Count -eq 3) 'the three removed items appear'
+$r = (& $Exe compare 4 1 --json --data-dir $data | Out-String) | ConvertFrom-Json
+Check ($r.changes.Count -eq 0) 'first and last snapshots show no change'
 
 '--- Same thing as a standard user'
 $user = 'trialuser'

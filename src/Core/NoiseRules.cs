@@ -36,6 +36,11 @@ public static class NoiseRules
     public const long NotableSpaceBytes = 10L << 30;
     public const double LowSpaceRatio = 0.10;
 
+    /// <summary>Free space never stands still. Below 1 GB the difference is not even counted as hidden.</summary>
+    public static bool IsNegligibleSpace(string? before, string? after) =>
+        long.TryParse(before, CultureInfo.InvariantCulture, out var x) && long.TryParse(after, CultureInfo.InvariantCulture, out var y)
+        && Math.Abs(y - x) < 1L << 30;
+
     // Antivirus definitions, antivirus engine, monthly removal tool.
     private static readonly HashSet<string> RoutineUpdates = new(StringComparer.OrdinalIgnoreCase)
         { "KB2267602", "KB4052623", "KB915597", "KB2310138", "KB2461484", "KB890830", "KB5007651" };

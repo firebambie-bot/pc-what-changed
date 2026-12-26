@@ -160,6 +160,7 @@ public static partial class Comparer
                 if (InformationOnly.Contains((source, field))) continue;
                 var (x, y) = (old.Get(field), now.Get(field));
                 if (string.Equals(x, y, StringComparison.OrdinalIgnoreCase)) continue;
+                if (field == "freeBytes" && NoiseRules.IsNegligibleSpace(x, y)) continue;
                 var oneMissing = x is null || y is null;
                 if (oneMissing && (BestEffort.Contains((source, field)) || before.CollectorVersion != after.CollectorVersion)) continue;
                 fields.Add(new(field, x, y));

@@ -107,6 +107,14 @@ public class NoiseRulesTests
     }
 
     [Fact]
+    public void Tiny_changes_of_free_space_are_not_even_counted()
+    {
+        var r = Make.Compare(Sources.Disks, [Disk(200)], [Disk(199.5)]);
+        Assert.Empty(r.Changes);
+        Assert.Empty(r.Hidden);
+    }
+
+    [Fact]
     public void An_address_given_by_the_router_is_not_a_change() => Assert.Empty(Make.Compare(Sources.Network,
         [Make.Item("adapter:1", "Wi-Fi", ("addressing", "dhcp"), ("addresses", "192.168.1.2"))],
         [Make.Item("adapter:1", "Wi-Fi", ("addressing", "dhcp"), ("addresses", "192.168.1.7"))]).Changes);
